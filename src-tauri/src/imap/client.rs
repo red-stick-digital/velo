@@ -931,6 +931,14 @@ pub async fn test_connection(config: &ImapConfig) -> Result<String, String> {
     ))
 }
 
+/// Encode a string as an IMAP quoted string (RFC 3501 section 4.3),
+/// escaping backslashes and double quotes. Matches what async-imap does
+/// for its own LOGIN/SELECT commands, so the raw fallback paths accept
+/// the same passwords and folder names (issue #256).
+fn imap_quote(value: &str) -> String {
+    format!("\"{}\"", value.replace('\\', "\\\\").replace('"', "\\\""))
+}
+
 /// Raw IMAP fetch: connect via raw TCP/TLS (bypassing async-imap),
 /// authenticate, SELECT folder, UID FETCH with full body, parse responses.
 ///
@@ -965,12 +973,16 @@ pub async fn raw_fetch_messages(
         let b64 = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, xoauth2.as_bytes());
         format!("a1 AUTHENTICATE XOAUTH2 {b64}\r\n")
     } else {
-        format!("a1 LOGIN \"{}\" \"{}\"\r\n", config.username, config.password)
+        format!(
+            "a1 LOGIN {} {}\r\n",
+            imap_quote(&config.username),
+            imap_quote(&config.password)
+        )
     };
     raw_send_and_wait(&mut reader, login_cmd.as_bytes(), "a1").await?;
 
     // SELECT
-    let select_cmd = format!("a2 SELECT \"{folder}\"\r\n");
+    let select_cmd = format!("a2 SELECT {}\r\n", imap_quote(folder));
     let select_response = raw_send_and_wait(&mut reader, select_cmd.as_bytes(), "a2").await?;
 
     // Parse SELECT response for UIDVALIDITY, EXISTS, UNSEEN
@@ -1063,13 +1075,17 @@ pub async fn raw_fetch_diagnostic(
     }
 
     // LOGIN
-    let login_cmd = format!("a1 LOGIN \"{}\" \"{}\"\r\n", config.username, config.password);
+    let login_cmd = format!(
+        "a1 LOGIN {} {}\r\n",
+        imap_quote(&config.username),
+        imap_quote(&config.password)
+    );
     stream.write_all(login_cmd.as_bytes()).await.map_err(|e| format!("LOGIN: {e}"))?;
     let n = stream.read(&mut buf).await.map_err(|e| format!("LOGIN read: {e}"))?;
     output.push_str(&format!("S: {}", String::from_utf8_lossy(&buf[..n])));
 
     // SELECT
-    let select_cmd = format!("a2 SELECT \"{folder}\"\r\n");
+    let select_cmd = format!("a2 SELECT {}\r\n", imap_quote(folder));
     stream.write_all(select_cmd.as_bytes()).await.map_err(|e| format!("SELECT: {e}"))?;
     tokio::time::sleep(std::time::Duration::from_millis(500)).await;
     let n = stream.read(&mut buf).await.map_err(|e| format!("SELECT read: {e}"))?;
@@ -1832,5 +1848,31 @@ fn format_address_list(addr: Option<&mail_parser::Address>) -> Option<String> {
         None
     } else {
         Some(parts.join(", "))
+    }
+}
+
+#[cfg(test)]
+mod quote_tests {
+    use super::imap_quote;
+
+    #[test]
+    fn quotes_plain_value() {
+        assert_eq!(imap_quote("secret"), "\"secret\"");
+    }
+
+    #[test]
+    fn escapes_double_quote_in_password() {
+        // Issue #256: a `"` in the password broke the raw LOGIN command.
+        assert_eq!(imap_quote("pa\"ss"), "\"pa\\\"ss\"");
+    }
+
+    #[test]
+    fn escapes_backslash() {
+        assert_eq!(imap_quote("a\\b"), "\"a\\\\b\"");
+    }
+
+    #[test]
+    fn escapes_folder_names() {
+        assert_eq!(imap_quote("Work \"2026\""), "\"Work \\\"2026\\\"\"");
     }
 }

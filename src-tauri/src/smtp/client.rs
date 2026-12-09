@@ -143,6 +143,47 @@ fn extract_envelope(raw: &[u8]) -> Result<lettre::address::Envelope, String> {
         .map_err(|e| format!("Envelope error: {}", e))
 }
 
+/// Remove every `Bcc:` header (including folded continuation lines) from the
+/// header section of a raw RFC 2822 message. The body is left untouched.
+///
+/// Bcc recipients are delivered via the SMTP envelope, so the header must not
+/// be transmitted: otherwise every recipient can see who was blind-copied.
+fn strip_bcc_header(raw: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(raw.len());
+    let mut pos = 0;
+    let mut skipping = false;
+
+    while pos < raw.len() {
+        let end = raw[pos..]
+            .iter()
+            .position(|&b| b == b'\n')
+            .map(|i| pos + i + 1)
+            .unwrap_or(raw.len());
+        let line = &raw[pos..end];
+
+        // Blank line ends the header section; copy the rest verbatim.
+        if line == b"\r\n" || line == b"\n" {
+            out.extend_from_slice(&raw[pos..]);
+            return out;
+        }
+
+        let is_continuation = matches!(line.first(), Some(b' ') | Some(b'\t'));
+        if is_continuation {
+            if !skipping {
+                out.extend_from_slice(line);
+            }
+        } else {
+            skipping = line.len() >= 4 && line[..4].eq_ignore_ascii_case(b"bcc:");
+            if !skipping {
+                out.extend_from_slice(line);
+            }
+        }
+        pos = end;
+    }
+
+    out
+}
+
 /// Send a pre-built RFC 2822 email via SMTP.
 ///
 /// The `raw_email_base64url` parameter is the full email message encoded as
@@ -154,10 +195,11 @@ pub async fn send_raw_email(
 ) -> Result<SmtpSendResult, String> {
     let raw_bytes = decode_base64url(raw_email_base64url)?;
     let envelope = extract_envelope(&raw_bytes)?;
+    let wire_bytes = strip_bcc_header(&raw_bytes);
     let transport = build_transport(config)?;
 
     transport
-        .send_raw(&envelope, &raw_bytes)
+        .send_raw(&envelope, &wire_bytes)
         .await
         .map(|_response| SmtpSendResult {
             success: true,
@@ -233,6 +275,41 @@ mod tests {
         let raw = b"From: alice@example.com\r\nTo: bob@example.com\r\nBcc: secret@example.com\r\nSubject: Test\r\n\r\nBody";
         let envelope = extract_envelope(raw).unwrap();
         assert_eq!(envelope.to().len(), 2);
+    }
+
+    #[test]
+    fn test_strip_bcc_header_removes_bcc() {
+        let raw = b"From: alice@example.com\r\nTo: bob@example.com\r\nBcc: secret@example.com\r\nSubject: Test\r\n\r\nBody";
+        let stripped = strip_bcc_header(raw);
+        assert_eq!(
+            stripped,
+            b"From: alice@example.com\r\nTo: bob@example.com\r\nSubject: Test\r\n\r\nBody".to_vec()
+        );
+    }
+
+    #[test]
+    fn test_strip_bcc_header_removes_folded_and_case_insensitive() {
+        let raw = b"From: a@example.com\r\nBCC: x@example.com,\r\n y@example.com\r\nTo: b@example.com\r\n\r\nBody";
+        let stripped = strip_bcc_header(raw);
+        assert_eq!(
+            stripped,
+            b"From: a@example.com\r\nTo: b@example.com\r\n\r\nBody".to_vec()
+        );
+    }
+
+    #[test]
+    fn test_strip_bcc_header_leaves_body_alone() {
+        let raw = b"From: a@example.com\r\nTo: b@example.com\r\n\r\nBcc: this line is body text";
+        assert_eq!(strip_bcc_header(raw), raw.to_vec());
+    }
+
+    #[test]
+    fn test_envelope_keeps_bcc_after_strip() {
+        let raw = b"From: alice@example.com\r\nTo: bob@example.com\r\nBcc: secret@example.com\r\nSubject: Test\r\n\r\nBody";
+        let envelope = extract_envelope(raw).unwrap();
+        let stripped = strip_bcc_header(raw);
+        assert_eq!(envelope.to().len(), 2);
+        assert!(!String::from_utf8_lossy(&stripped).to_lowercase().contains("bcc:"));
     }
 
     /// Connect the `"tls"` transport to a local listener that never greets,
