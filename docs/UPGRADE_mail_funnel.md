@@ -12,7 +12,7 @@ This file is the design and the phased plan. Nothing is built until Marshall app
 
 ## Status
 
-in progress (design written; D1 and D2 decided; waiting on D2a, D3, D4 and approval of the Plan)
+in progress (design written; D1, D2, D4 decided; waiting on D2a and D3 and approval of the Plan)
 
 ## Model
 
@@ -57,7 +57,7 @@ After intake, the only thing the source account decides is how the message is an
 - [ ] Phase 1, top tier: the intake function. Move the steps in item 2 out of Gmail sync into `src/services/intake/`, call it from both Gmail and IMAP delta sync, put notify last, route the Gmail-direct calls through `emailActions.ts`, and test the item 9 hypothesis. No migration and no UI change; filters, categories, smart labels, mute and notifications start working on IMAP accounts. Kept small so it can merge on its own.
 - [ ] Phase 2, top tier (crosses Rust and TypeScript): labels mirrored to the server per D2. IMAP `addLabel` and `removeLabel` stop being no-ops: they copy or move to the label's folder per D2a (Rust already has `uid_copy` inside `move_messages` in `src-tauri/src/imap/client.rs`; a copy-only command is new). A global rule's label is created on each account when first used (Gmail label, IMAP folder). Because the server holds the label, the item 7 wipe on sync is correct behavior once the operation has reached the server; the offline queue covers the gap. No migration expected.
 - [ ] Phase 3, top tier (migration and UI): rules rewritten per D1. New criteria (receiving address or account, Cc, Reply-To, list header) and actions (move to folder, mute, set category, skip notification), all in one vocabulary shared with quick steps where they already overlap (`src/services/quickSteps/types.ts`, not yet read). A "run on existing mail" button.
-- [ ] Phase 4, top tier (UI and send path), only if D4 is yes: one inbox across accounts, with replies sent from the receiving address per D3.
+- [ ] Phase 4, top tier (UI and send path), confirmed by D4: one inbox across accounts, with replies sent from the receiving address per D3.
 
 ### Decisions for Marshall
 
@@ -65,7 +65,7 @@ After intake, the only thing the source account decides is how the message is an
 - [x] D2, decided by Marshall 2026-12-09: labels mirror to the server: Gmail labels on Gmail, folders on IMAP.
 - [ ] NEEDS DECISION D2a: on IMAP, applying a label copies the message into the label's folder or moves it there. Recommended: copy.
 - [ ] NEEDS DECISION D3: what "reply-to address" means. Recommended: a reply is sent from the address that received the message; the sender's Reply-To header still decides who it goes to.
-- [ ] NEEDS DECISION D4: one inbox across all accounts. Recommended: yes, as phase 4, after the funnel works.
+- [x] D4, decided by Marshall 2026-12-09: yes, one inbox across all accounts, as phase 4 after the funnel works.
 
 ## Acceptance
 
@@ -104,3 +104,4 @@ Stop after the design and plan are written and the decision cards are posted. Bu
 - SUGGESTION: `src/services/quickSteps/` was not read; phase 3 reads it before defining the shared action list.
 - Marshall chose D1: one rule set for all accounts. Phase 3 replaces per-account `filter_rules` with a global set; needs a migration (rebuild, since `account_id` is NOT NULL).
 - Marshall chose D2: mirror labels to the server. Grep `uid_copy` in `src-tauri/src/imap/client.rs`: used only as the fallback inside the move at line 461. Asked D2a (copy or move on IMAP).
+- Marshall chose D4: shared inbox across accounts, as phase 4.
