@@ -144,7 +144,7 @@ npm install
 npm run tauri dev
 ```
 
-**Prerequisites:** [Node.js](https://nodejs.org/) v18+, [Rust](https://www.rust-lang.org/tools/install), [Tauri v2 deps](https://v2.tauri.app/start/prerequisites/)
+**Prerequisites:** [Node.js](https://nodejs.org/) 20.19+ or 22.12+ (what Vite 7 requires), [Rust](https://www.rust-lang.org/tools/install), [Tauri v2 deps](https://v2.tauri.app/start/prerequisites/)
 
 See [Development Guide](docs/development.md) for all commands, testing, and build instructions.
 
