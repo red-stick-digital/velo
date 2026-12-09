@@ -48,7 +48,7 @@ One intake function, `runIntake(accountId, newMessages)`, in a new `src/services
 5. Category auto-archive and held delivery.
 6. Notify last, only for what is still in the inbox and not silenced by a rule.
 
-Every action goes through `emailActions.ts`, so it is optimistic, written locally, and queued when offline, the same for both providers. The provider then decides how to carry it out on the server: unread, read, draft, archive, and trash stay in step with Gmail or IMAP (D6); folder moves, labels, and tags never reach the server; star and spam follow D6a and D6c. Tags follow D5: they live in Velo only, many per message, and are never written to the provider.
+Every action goes through `emailActions.ts`, so it is optimistic, written locally, and queued when offline, the same for both providers. The provider then decides how to carry it out on the server: unread, read, draft, archive, and trash stay in step with Gmail or IMAP (D6); folder moves, labels, and tags never reach the server; star is Velo-only (D6a); spam follows D6c. Tags follow D5: they live in Velo only, many per message, and are never written to the provider.
 
 After intake, the only thing the source account decides is how the message is answered (decision D3). Everything else is the same for every message.
 
@@ -67,7 +67,7 @@ After intake, the only thing the source account decides is how the message is an
 - [x] D2b: withdrawn; answered by the tag model above.
 - [x] D5, decided by Marshall 2026-12-09: tags live only in Velo, never written to Gmail or IMAP.
 - [x] D6, decided by Marshall 2026-12-09: "keep Unread, Read, Draft, Archive and Trash in step but ignore folder moves, tags, labels, etc." Those five stay in step with the server; folder moves, labels, and tags are Velo-only.
-- [ ] NEEDS DECISION D6a: whether star stays in step with the server (not on his list).
+- [x] D6a, decided by Marshall 2026-12-09: star is Velo-only; never sent to or read from the server.
 - [ ] NEEDS DECISION D6b: whether changes made elsewhere (phone, webmail) to those five flow back into Velo.
 - [ ] NEEDS DECISION D6c: whether spam stays in step with the server (not on his list).
 - [x] D7, decided by Marshall 2026-12-09: tags go on the whole conversation (thread).
@@ -117,3 +117,4 @@ Stop after the design and plan are written and the decision cards are posted. Bu
 - Marshall chose D5: tags Velo-only.
 - Marshall chose D7: tags per conversation. D6 answered Other; waiting on his words.
 - Marshall answered D6 in words. `emailActions.ts` today also sends `starThread`, `spamThread`, `moveThread`, `addThreadLabel`, `removeThreadLabel` to the provider (REF_email_providers.md, Offline queue); moves and labels become Velo-only. Asked D6a, D6b, D6c.
+- Marshall chose D6a: star Velo-only.
