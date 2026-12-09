@@ -7,6 +7,7 @@ use tauri::{Emitter, Manager};
 use tauri_plugin_autostart::MacosLauncher;
 
 mod commands;
+mod db;
 mod imap;
 mod oauth;
 mod smtp;
@@ -114,6 +115,10 @@ pub fn run() {
             commands::smtp_test_connection,
         ])
         .setup(|app| {
+            // Swap the SQL plugin's default pool for a single-connection WAL
+            // pool before the frontend opens the database (issue #240).
+            db::install_single_connection_pool(app.handle())?;
+
             {
                 let level = if cfg!(debug_assertions) {
                     log::LevelFilter::Debug

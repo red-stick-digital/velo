@@ -4,7 +4,11 @@ let db: Database | null = null;
 
 export async function getDb(): Promise<Database> {
   if (!db) {
-    db = await Database.load("sqlite:velo.db");
+    // Use the pool the Rust side already opened (preloaded in tauri.conf.json
+    // and replaced with a single-connection WAL pool in src-tauri/src/db.rs).
+    // Database.load() would open a fresh default pool and overwrite it,
+    // bringing back the SQLITE_BUSY errors from issue #240.
+    db = Database.get("sqlite:velo.db");
   }
   return db;
 }
