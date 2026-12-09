@@ -172,7 +172,33 @@ describe("accounts", () => {
         "enc:my-app-password", // encrypted
         null, // imap_username
         0, // accept_invalid_certs
+        null, // smtp_password (same as IMAP)
       ]);
+    });
+
+    it("stores a separate encrypted SMTP password (issue #252)", async () => {
+      mockExecute.mockResolvedValue(undefined);
+
+      await insertImapAccount({
+        id: "new-imap-smtp",
+        email: "user@example.com",
+        displayName: null,
+        avatarUrl: null,
+        imapHost: "imap.example.com",
+        imapPort: 993,
+        imapSecurity: "ssl",
+        smtpHost: "smtp.example.com",
+        smtpPort: 465,
+        smtpSecurity: "ssl",
+        authMethod: "password",
+        password: "imap-pass",
+        smtpPassword: "smtp-pass",
+      });
+
+      const [sql, params] = mockExecute.mock.calls[0] as [string, unknown[]];
+      expect(sql).toContain("smtp_password");
+      expect(params[11]).toBe("enc:imap-pass");
+      expect(params[14]).toBe("enc:smtp-pass");
     });
 
     it("inserts IMAP account with custom username", async () => {

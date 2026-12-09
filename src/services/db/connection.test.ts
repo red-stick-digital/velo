@@ -4,10 +4,13 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 const mockExecute = vi.fn();
 const mockSelect = vi.fn();
 const mockDb = { execute: mockExecute, select: mockSelect };
+const mockLoad = vi.fn(() => Promise.resolve(mockDb));
+const mockGet = vi.fn(() => mockDb);
 
 vi.mock("@tauri-apps/plugin-sql", () => ({
   default: {
-    load: vi.fn(() => Promise.resolve(mockDb)),
+    load: mockLoad,
+    get: mockGet,
   },
 }));
 
@@ -125,5 +128,13 @@ describe("getDb", () => {
     const db1 = await getDb();
     const db2 = await getDb();
     expect(db1).toBe(db2);
+  });
+});
+
+describe("getDb", () => {
+  it("reuses the Rust-side pool instead of loading a new one (issue #240)", async () => {
+    const db = await getDb();
+    expect(db).toBe(mockDb);
+    expect(mockLoad).not.toHaveBeenCalled();
   });
 });
