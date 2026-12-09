@@ -24,7 +24,6 @@ Order not yet set by Marshall.
 ## Docs
 
 - Upstream's `docs/architecture.md`, `docs/development.md` and `CONTRIBUTING.md` carry counts and versions the REF files have since corrected (for example Node 18 in `CONTRIBUTING.md`, Node 20 in CI). SUGGESTION: leave them for upstream merges, or correct them; Marshall's call.
-- How and when to merge upstream changes into the fork (`docs/STARTER.md`, section 6). NEEDS DECISION.
 
 ## Suggestions from the doc review (2026-12-09)
 

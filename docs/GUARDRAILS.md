@@ -2,7 +2,7 @@
 
 Version: 2026-12-09
 
-Lessons learned on earlier projects, kept to the ones that fit a desktop email client on Tauri, Rust, React and local SQLite. Lines marked PROVISIONAL are new for Velo and wait on Marshall's acceptance. Read section 1 on every task, then each section whose heading matches the work. This repo is public, so the lessons are written without naming where they were learned. A lesson learned on this project goes in `docs/STARTER.md` section 9 or the REF for its area; a rule that would hold on any project is added here (Adding a rule).
+Lessons learned on earlier projects, kept to the ones that fit a desktop email client on Tauri, Rust, React and local SQLite. Lines marked "New for Velo" were written for this project. Read section 1 on every task, then each section whose heading matches the work. This repo is public, so the lessons are written without naming where they were learned. A lesson learned on this project goes in `docs/STARTER.md` section 9 or the REF for its area; a rule that would hold on any project is added here (Adding a rule).
 
 ## 1. Always
 
@@ -45,8 +45,8 @@ Lessons learned on earlier projects, kept to the ones that fit a desktop email c
 
 ## 3. Credentials and sign-in
 
-- Store every token, password, and key encrypted, and decrypt only where it is used. (New for Velo, PROVISIONAL.)
-- OAuth on a native app uses PKCE and a random `state`, checked on return. (New for Velo, PROVISIONAL.)
+- Store every token, password, and key encrypted, and decrypt only where it is used. (New for Velo, accepted 2026-12-09.)
+- OAuth on a native app uses PKCE and a random `state`, checked on return. (New for Velo, accepted 2026-12-09.)
 - Never put a single-use token where a scanner or preview can spend it before the user does.
 - Record the account an action was taken for separately from the account that took it.
 - An error message that hides whether an account exists gives no debugging signal. Log the provider's own error body where the user cannot see it.
@@ -54,7 +54,7 @@ Lessons learned on earlier projects, kept to the ones that fit a desktop email c
 ## 4. Sending email
 
 - One send path reads the credentials, builds the message, and records the result. Never report success when the send failed.
-- Blind copy recipients go in the envelope, never in the headers the server passes on. (New for Velo, PROVISIONAL.)
+- Blind copy recipients go in the envelope, never in the headers the server passes on. (New for Velo, accepted 2026-12-09.)
 - A message stored as a template, not as its rendering, needs a test that captures what was actually sent.
 - Stub sending in tests from the first test, and use addresses on reserved domains (`example.com`).
 
@@ -88,7 +88,7 @@ Lessons learned on earlier projects, kept to the ones that fit a desktop email c
 
 ## 9. Tauri, Rust and the webview
 
-New for Velo, PROVISIONAL until Marshall accepts it.
+New for Velo, accepted by Marshall 2026-12-09.
 
 
 - A new plugin or command needs its permission in `src-tauri/capabilities/default.json`; a new outbound host needs the content security policy. Widen neither to get past an error.

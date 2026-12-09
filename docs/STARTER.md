@@ -61,7 +61,7 @@ The done gate, run from the repo root: `npx tsc --noEmit`, `npm run test`, `npm 
 ## 6. Repos, upstream, and secrets
 
 - **Repos**: this repo, `red-stick-digital/velo` (public, default branch `main`, no branch protection on 2026-12-09, not linked to upstream on GitHub), and upstream, `avihaymenahem/velo`. Pull requests are assigned to Marshall's GitHub login, `marshall-naquin-rsd`.
-- **Upstream sync**: no merge from upstream has been made since the copy. With the repo out of the fork network, GitHub's sync button and pull requests to upstream are gone; bringing upstream changes in would be a git remote and a merge, and offering a fix upstream would need a fork of upstream. `NEEDS DECISION` before the first one.
+- **Upstream sync**: no regular merge from upstream. When Marshall asks, a session reads upstream's new commits and brings in only the ones he picks, each as its own pull request (Marshall, 2026-12-09). No upstream commit has been brought in since the copy.
 - **Secrets**: none are in this repo. Users enter their own Google OAuth client ID and secret, AI API keys and IMAP passwords in the app, which stores them in its local database (`docs/REF_security.md`). CI secrets for signing and releasing are named in `.github/workflows/release.yml`; whether any is set on this fork is unverified.
 - **Test data**: unit tests mock Tauri and the database (`src/test/mocks/`). No test touches a real mailbox.
 
