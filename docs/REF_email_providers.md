@@ -1,0 +1,43 @@
+# REF: Email providers, sync, and sending
+
+How Velo talks to mail servers. Read in the code on `main` at `ec47a7a` on 2026-12-09.
+
+## The provider interface
+
+- `EmailProvider` in `src/services/email/types.ts`: folders (list, create, delete, rename), initial and delta sync, fetch a message or its raw source, archive, trash, permanent delete, flags, labels, move, send, drafts, `testConnection()`, `getProfile()`.
+- `getEmailProvider(accountId)` in `src/services/email/providerFactory.ts` returns an `ImapSmtpProvider` when `account.provider` is `imap`, and otherwise a `GmailApiProvider`. Providers are cached per account; `removeProvider()`, `invalidateProviderConfig()` and `clearAllProviders()` reset the cache.
+- `caldav` is a third `AccountProvider` value, for calendar-only accounts (`src/services/calendar/providerFactory.ts`); it never reaches the email factory's IMAP branch.
+
+## Gmail (`src/services/gmail/`, `src/services/email/gmailProvider.ts`)
+
+- OAuth with PKCE and a random `state`, through a loopback server on `127.0.0.1`, port 17248 (`OAUTH_CALLBACK_PORT` in `auth.ts`); the Rust server tries that port and the next three (`oauth.rs`). The user supplies the Google client ID (`google_client_id` setting) and an optional client secret (`google_client_secret`, encrypted).
+- Scopes (`SCOPES` in `auth.ts`): `gmail.readonly`, `gmail.modify`, `gmail.send`, `gmail.labels`, `userinfo.email`, `userinfo.profile`.
+- `GmailClient` (`client.ts`) refreshes the token when it has under 5 minutes left and retries once on 401; `tokenManager.ts` keeps one client per account.
+- `initialSync()` (`sync.ts`) fetches threads from the last `sync_period_days` days (default 365). `deltaSync()` reads the Gmail History API from the stored history id; when Gmail reports the id expired, it throws `HISTORY_EXPIRED` and `syncManager.ts` runs a full initial sync instead.
+- Filters (`src/services/filters/filterEngine.ts`) are applied to new messages during Gmail delta sync. They are not called from the IMAP sync on 2026-12-09.
+- Send: `buildRawEmail()` (`src/utils/emailBuilder.ts`) builds the MIME message, base64url-encoded, and `sendMessage()` posts it to `/messages/send`.
+- Send-as aliases come from the Gmail settings API at startup (`sendAs.ts`); `FromSelector` shows them in the composer.
+- SPF, DKIM and DMARC results are parsed from `Authentication-Results` (`authParser.ts`) and stored in `messages.auth_results`.
+
+## IMAP and SMTP (`src/services/imap/`, `src/services/email/imapSmtpProvider.ts`, `src-tauri/src/imap/`, `src-tauri/src/smtp/`)
+
+- Every server call is a Rust Tauri command (`docs/REF_architecture.md`, Tauri commands), wrapped in TypeScript by `src/services/imap/tauriCommands.ts`. Rust uses `async-imap` with `tokio-native-tls`, `mail-parser`, and `lettre` for SMTP.
+- `imapConfigBuilder.ts` turns an account row into IMAP and SMTP configs. `auth_method` is `password` or `oauth2`; OAuth accounts get a fresh token from `src/services/oauth/oauthTokenManager.ts`. The login name is `imap_username` when set, otherwise the email address.
+- `accept_invalid_certs` (migration 23) turns off certificate and hostname checks in both clients, for local mail bridges.
+- `autoDiscovery.ts` holds server settings for 10 provider groups, matched by domain: Outlook and Hotmail, Yahoo, iCloud, AOL, Zoho, FastMail, Proton (host `127.0.0.1`, for Proton Mail Bridge), GMX, Mail.ru, and Mailo. For any other domain `guessServerSettings()` proposes `imap.{domain}` on 993 with SSL and `smtp.{domain}` on 587 with STARTTLS.
+- OAuth for IMAP and SMTP (`src/services/oauth/providers.ts`): Microsoft, on the `consumers` tenant (personal Microsoft accounts) with the IMAP and SMTP scopes, and Yahoo. Both use PKCE.
+- `folderMapper.ts` maps folders to Gmail-style labels by special-use flags and well-known names. IMAP has no labels; `addLabel` on an IMAP account logs a warning and the caller should move instead.
+- Velo's id for an IMAP message is `imap-{accountId}-{folder}-{uid}` (`imapSync.ts`), not the RFC Message-ID.
+- `imapInitialSync()` fetches in batches of 50 messages and threads in batches of 100 (`BATCH_SIZE`, `THREAD_BATCH_SIZE` in `imapSync.ts`), writing inside `withTransaction`. `imapDeltaSync()` uses each folder's UIDVALIDITY and last UID from `folder_sync_state`; a changed UIDVALIDITY means that folder's cached UIDs are invalid.
+- Threads are built with the JWZ algorithm in `src/services/threading/threadBuilder.ts` from Message-ID, References and In-Reply-To, with subject merging.
+- Send: the same `buildRawEmail()` output goes to `smtp_send_email`; then the message is saved to the local database and appended to the server's Sent folder (found by the `\Sent` special-use flag, else `Sent`). The raw message carries a `Bcc:` header when there are Bcc recipients (`emailBuilder.ts`), which SMTP passed on unchanged before draft PR 1.
+
+## Offline queue
+
+- `src/services/emailActions.ts` is the one way the UI changes mail: `archiveThread`, `trashThread`, `permanentDeleteThread`, `markThreadRead`, `starThread`, `spamThread`, `moveThread`, `addThreadLabel`, `removeThreadLabel`, `sendEmail`, `createDraft`, `updateDraft`, `deleteDraft`. Each updates the store and local database first, then calls the provider. When the app is offline (`uiStore.isOnline`), or the call fails with an error `classifyError()` marks retryable (`src/utils/networkErrors.ts`), the operation is queued in `pending_operations`.
+- `src/services/queue/queueProcessor.ts` runs every 30 s and on reconnect. Retries back off by 60, 300, 900, then 3600 seconds (`BACKOFF_SCHEDULE` in `src/services/db/pendingOperations.ts`) up to the row's `max_retries`, then the operation is marked failed.
+- IMAP delta sync reads pending operations for a message before overwriting it (`getPendingOpsForResource` in `imapSync.ts`).
+
+## Pending in draft PR 1
+
+Strips `Bcc:` before SMTP send (upstream #297), adds a separate encrypted `smtp_password` (migration 24, upstream #252), escapes quotes in IMAP passwords on the raw-TCP fallback (upstream #256), and the SQLite pool change in `docs/REF_database.md`. Issue numbers are as the PR states them. This REF is updated when it merges.

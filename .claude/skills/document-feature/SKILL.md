@@ -1,6 +1,6 @@
 ---
 name: document-feature
-description: Add help documentation for a new or changed feature. Updates the Help page content, project docs (docs/, CLAUDE.md), and keeps counts accurate.
+description: Add help documentation for a new or changed feature. Updates the Help page content, project docs (docs/, the REF files), and keeps counts accurate.
 argument-hint: [feature description]
 ---
 
@@ -12,7 +12,7 @@ You just implemented or modified a feature. Now add or update its documentation 
 
 1. **Read the current help content** at `src/constants/helpContent.ts` to understand the existing structure.
 
-2. **Determine where the feature belongs.** The 13 existing categories are:
+2. **Determine where the feature belongs.** The 14 existing categories are:
    - `getting-started` — First-time setup (accounts, sync, client ID)
    - `reading-email` — Thread view, reading pane, mark-as-read
    - `composing` — Compose, reply, undo send, schedule, signatures, templates, aliases, drafts
@@ -24,6 +24,7 @@ You just implemented or modified a feature. Now add or update its documentation 
    - `notifications-contacts` — Notifications/VIP, contact sidebar
    - `security` — Phishing, auth badges, remote images, link confirmation
    - `calendar` — Google Calendar
+   - `tasks`: Tasks and task extraction
    - `appearance` — Theme, accent colors, font/density, layout
    - `accounts-system` — Multi-account, system tray, global shortcut, pop-out windows
 
@@ -69,7 +70,7 @@ You just implemented or modified a feature. Now add or update its documentation 
    - `docs/architecture.md` — Update if the feature adds new component groups, services, stores, database tables, or changes the project structure tree. Keep counts accurate (component groups, file counts, table counts).
    - `docs/development.md` — Update if test counts change or new development workflows are introduced.
    - `docs/keyboard-shortcuts.md` — Update if the feature adds or changes keyboard shortcuts.
-   - `CLAUDE.md` — Update the relevant section (component organization, service layer, key gotchas, etc.) to reflect the new feature.
+   - `docs/REF_*.md`: Update the REF for the area the feature touches (`AGENTS.md`, Read before you start, gives which). `CLAUDE.md` only imports `AGENTS.md` and holds no facts.
 
 ## Writing guidelines
 
