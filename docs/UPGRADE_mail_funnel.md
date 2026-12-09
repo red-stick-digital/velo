@@ -12,7 +12,7 @@ This file is the design and the phased plan. Nothing is built until Marshall app
 
 ## Status
 
-in progress (design written; D1, D2, D2a, D3, D4 decided; waiting on D2b and Marshall's approval of the Plan and approval of the Plan)
+in progress (design revised 2026-12-09 for app-side tags; D2 and D2a are superseded and re-asked as D5 to D7; no build until Marshall approves the Plan)
 
 ## Model
 
@@ -20,7 +20,7 @@ Top tier. Row: "is the plan for an upgrade" (the build phases also delete mail t
 
 ## Scope
 
-In: what happens to a message after a provider has fetched it and stored it locally: mute, filters, categories, smart labels, held delivery, notifications; the filter rules, their criteria and actions; app-owned labels; which address a reply is sent from.
+In: what happens to a message after a provider has fetched it and stored it locally: mute, filters, categories, smart labels, held delivery, notifications; the filter rules, their criteria and actions; app-side tags; which address a reply is sent from.
 Out: how Gmail and IMAP fetch mail (the History API, UIDVALIDITY, folder sync); the send path itself (`buildRawEmail()`, SMTP, Gmail send); the auto-updater and release jobs (another thread); draft PR 1's code.
 
 ## Plan
@@ -48,24 +48,26 @@ One intake function, `runIntake(accountId, newMessages)`, in a new `src/services
 5. Category auto-archive and held delivery.
 6. Notify last, only for what is still in the inbox and not silenced by a rule.
 
-Every action goes through `emailActions.ts`, so it is optimistic, written locally, and queued when offline, the same for both providers. The provider then decides how to carry it out on the server: archive, trash, read, and star go to Gmail or IMAP as they do today. Labels follow decision D2.
+Every action goes through `emailActions.ts`, so it is optimistic, written locally, and queued when offline, the same for both providers. The provider then decides how to carry it out on the server: archive, trash, read, and star go to Gmail or IMAP as they do today. Tags follow D5: they live in Velo only, many per message, and are never written to the provider.
 
 After intake, the only thing the source account decides is how the message is answered (decision D3). Everything else is the same for every message.
 
 ### Phases (each a separate draft PR; each waits for the one before)
 
 - [ ] Phase 1, top tier: the intake function. Move the steps in item 2 out of Gmail sync into `src/services/intake/`, call it from both Gmail and IMAP delta sync, put notify last, route the Gmail-direct calls through `emailActions.ts`, and test the item 9 hypothesis. No migration and no UI change; filters, categories, smart labels, mute and notifications start working on IMAP accounts. Kept small so it can merge on its own.
-- [ ] Phase 2, top tier (crosses Rust and TypeScript): labels mirrored to the server per D2. IMAP `addLabel` and `removeLabel` stop being no-ops: applying a label moves the message to the label's folder per D2a, through the existing `moveToFolder()` and `imap_move_messages`, so no new Rust command is expected. Removing a label on IMAP follows D2b. A global rule's label is created on each account when first used (Gmail label, IMAP folder). Because the server holds the label, the item 7 wipe on sync is correct behavior once the operation has reached the server; the offline queue covers the gap. No migration expected.
+- [ ] Phase 2, top tier (migration): app-side tags, like an image library's tags. One global tag list (not per account, per D1), any number of tags on each email, at the level D7 picks. Stored in new tables of their own, so provider sync never touches them (item 7). Tag from the list, the reading pane, rules, and quick steps; filter and search by tag (`tag:` in `searchParser.ts`). Provider labels and folders stay as read-only facts of where the mail came from. Migration number after draft PR 1's migration 24.
 - [ ] Phase 3, top tier (migration and UI): rules rewritten per D1. New criteria (receiving address or account, Cc, Reply-To, list header) and actions (move to folder, mute, set category, skip notification), all in one vocabulary shared with quick steps where they already overlap (`src/services/quickSteps/types.ts`, not yet read). A "run on existing mail" button.
 - [ ] Phase 4, top tier (UI and send path), confirmed by D4: one inbox across accounts, with replies sent from the receiving address per D3.
 
 ### Decisions for Marshall
 
 - [x] D1, decided by Marshall 2026-12-09: one rule set for all accounts, with "received by" (address or account) as an optional criterion.
-- [x] D2, decided by Marshall 2026-12-09: labels mirror to the server: Gmail labels on Gmail, folders on IMAP.
-- [x] D2a, decided by Marshall 2026-12-09: on IMAP, applying a label moves the message into the label's folder (one label per message on IMAP).
+- [x] ~~D2: labels mirror to the server~~ and ~~D2a: on IMAP a label moves the message~~. Superseded 2026-12-09 by Marshall's message: tags work like Eagle, many per email (his example: Tax, Finance, Bills, RSD), and after mail comes in it is disconnected from the service it came through. An IMAP message sits in one folder, so many tags cannot be folder moves.
 - [x] D3, decided by Marshall 2026-12-09: "when we click reply, it replies via the same address it was sent to." A reply is sent from the address that received the message, through that account; the sender's Reply-To header still decides who it goes to.
-- [ ] NEEDS DECISION D2b: on IMAP, what removing a label does (move back to the inbox, or to the archive). Recommended: back to the inbox.
+- [x] D2b: withdrawn; answered by the tag model above.
+- [ ] NEEDS DECISION D5: tags live only in Velo. Recommended: yes.
+- [ ] NEEDS DECISION D6: whether archive, trash, read, and star still change the mail on the server. Recommended: yes, so other devices stay in step; tags stay app-only.
+- [ ] NEEDS DECISION D7: tags go on each message or on the whole conversation. Recommended: the whole conversation, since the list shows conversations.
 - [x] D4, decided by Marshall 2026-12-09: yes, one inbox across all accounts, as phase 4 after the funnel works.
 
 ## Acceptance
@@ -108,3 +110,4 @@ Stop after the design and plan are written and the decision cards are posted. Bu
 - Marshall chose D4: shared inbox across accounts, as phase 4.
 - Marshall chose D2a: move on IMAP. Phase 2 reuses `moveToFolder()`; no copy command needed.
 - Marshall answered D3 in words: replies go out via the address the message was sent to. Asked D2b (remove label on IMAP) and Plan approval.
+- Marshall (2026-12-09), answering D2b: tags like Eagle, many per email, mail disconnected from its source after intake. This conflicts with D2 and D2a; both marked superseded. Phase 2 rewritten as app-side tags in their own tables. Asked D5 to D7.
