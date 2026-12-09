@@ -65,7 +65,7 @@ Marshall falls back to other models when the usual ones run out. They work faste
 
 1. `main` is the only long-lived branch. Work happens on a short branch and reaches `main` by pull request; nothing is pushed to `main` directly.
 2. Every pull request opens as a draft, carries the template in `.github/pull_request_template.md`, and is assigned to Marshall for review.
-3. Only Marshall merges into `main`, or a session on his word for that pull request.
+3. Only Marshall merges into `main`, or a session on his word for that pull request. Exception: once Marshall has reviewed a docs-only pull request once, the session that opened it may merge it without asking again (Marshall, 2026-12-09). Code, migrations and releases still wait for his word.
 4. Commit messages follow Conventional Commits (`.claude/skills/commit/SKILL.md`), because release-please reads them (`docs/REF_build_and_release.md`).
 5. One concern per pull request: a docs-only change does not ride along with code, and a fix that may go upstream stays separate from fork-only work.
 
