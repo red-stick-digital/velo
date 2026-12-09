@@ -17,7 +17,7 @@ How Velo is versioned, built, signed, and shipped, and what that means for this 
 | `packaging.yml` | called | a Flatpak bundle from `com.velomail.app.yml`, uploaded to the release |
 | `update-homebrew.yml` | called or `workflow_dispatch` | writes `Casks/velo.rb` into `avihaymenahem/homebrew-velo` with the `HOMEBREW_TAP_TOKEN` secret |
 
-There is no workflow on pull requests: no CI check runs the tests, type check, or Rust build before a merge. Whether GitHub Actions is enabled on this fork is unverified (the session's GitHub access cannot read the Actions settings; the runs list was empty on 2026-12-09).
+There is no workflow on pull requests: no CI check runs the tests, type check, or Rust build before a merge. On 2026-12-09 GitHub's API listed 0 workflows and 0 runs for this repo, so the workflows are most likely not enabled; the Actions settings themselves cannot be read from a cloud session. Marshall chose to leave Actions off and change nothing in the workflows (2026-12-09, as recorded in the project's notes).
 
 Secrets the workflows read: `GITHUB_TOKEN`, `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID`, `HOMEBREW_TAP_TOKEN`. Which are set on this fork is unverified.
 
@@ -33,7 +33,7 @@ Linux build libraries, as `release.yml` installs them: `libwebkit2gtk-4.1-dev`, 
 
 ## What a fork release would do today
 
-If Actions is enabled, the first `feat:` or `fix:` commit merged into `main` makes release-please open a release pull request on this fork. Merging that pull request would tag the fork, build, and then try to push a cask to upstream's Homebrew tap, which fails without that token. `NEEDS DECISION` before any release: keep, change, or switch off these workflows on the fork.
+If Actions is enabled, the first `feat:` or `fix:` commit merged into `main` makes release-please open a release pull request on this fork. Merging that pull request would tag the fork, build, and then try to push a cask to upstream's Homebrew tap, which fails without that token. While Actions stays off (above), none of this runs. Turning Actions on is a decision for Marshall, and these workflows need changing first.
 
 ## Local builds
 
