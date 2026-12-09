@@ -12,7 +12,7 @@ This file is the design and the phased plan. Nothing is built until Marshall app
 
 ## Status
 
-in progress (design revised 2026-12-09 for app-side tags; D2 and D2a are superseded and re-asked as D5 to D7; no build until Marshall approves the Plan)
+in progress (all design decisions answered 2026-12-09; waiting on Marshall's approval to build phase 1)
 
 ## Model
 
@@ -59,6 +59,8 @@ After intake, the only thing the source account decides is how the message is an
 - [ ] Phase 3, top tier (migration and UI): rules rewritten per D1. New criteria (receiving address or account, Cc, Reply-To, list header) and actions (move to folder, mute, set category, skip notification), all in one vocabulary shared with quick steps where they already overlap (`src/services/quickSteps/types.ts`, not yet read). A "run on existing mail" button.
 - [ ] Phase 4, top tier (UI and send path), confirmed by D4: one inbox across accounts, with replies sent from the receiving address per D3.
 
+- [ ] Phase 5, top tier (sync): one-way after intake per D6b. Delta sync still brings in new mail, but stops overwriting Velo's read, archive, trash, star, and folder state for mail already in Velo (today Gmail `deltaSync()` re-reads `labelsAdded` and `labelsRemoved`, and IMAP re-stores threads). Exact rules for each provider written before this phase starts.
+
 ### Decisions for Marshall
 
 - [x] D1, decided by Marshall 2026-12-09: one rule set for all accounts, with "received by" (address or account) as an optional criterion.
@@ -68,7 +70,7 @@ After intake, the only thing the source account decides is how the message is an
 - [x] D5, decided by Marshall 2026-12-09: tags live only in Velo, never written to Gmail or IMAP.
 - [x] D6, decided by Marshall 2026-12-09: "keep Unread, Read, Draft, Archive and Trash in step but ignore folder moves, tags, labels, etc." Those five stay in step with the server; folder moves, labels, and tags are Velo-only.
 - [x] D6a, decided by Marshall 2026-12-09: star is Velo-only; never sent to or read from the server.
-- [ ] NEEDS DECISION D6b: whether changes made elsewhere (phone, webmail) to those five flow back into Velo.
+- [x] D6b, decided by Marshall 2026-12-09: "We are going to build our own companion app to go with this desktop app, so that won't matter." After intake, sync is one way, Velo to server; changes made in other apps or webmail are not read back. A future companion app syncs with Velo, not through the provider, and nothing here may block that.
 - [x] D6c, decided by Marshall 2026-12-09: marking spam reports it to the server (Gmail spam, IMAP spam folder).
 - [x] D7, decided by Marshall 2026-12-09: tags go on the whole conversation (thread).
 - [x] D4, decided by Marshall 2026-12-09: yes, one inbox across all accounts, as phase 4 after the funnel works.
@@ -119,3 +121,4 @@ Stop after the design and plan are written and the decision cards are posted. Bu
 - Marshall answered D6 in words. `emailActions.ts` today also sends `starThread`, `spamThread`, `moveThread`, `addThreadLabel`, `removeThreadLabel` to the provider (REF_email_providers.md, Offline queue); moves and labels become Velo-only. Asked D6a, D6b, D6c.
 - Marshall chose D6a: star Velo-only.
 - Marshall chose D6c: spam reported to the server. D6b still open.
+- Marshall answered D6b in words: companion app planned, so one-way sync after intake. Added Phase 5. All design decisions answered; asked Plan approval for phase 1.
