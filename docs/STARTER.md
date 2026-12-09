@@ -5,7 +5,7 @@ Project facts for anyone starting a task. The working rules, the task-file skele
 ## 1. What this is
 
 - **App**: Velo, a desktop email client for macOS, Windows and Linux. Gmail through the Gmail API; other providers through IMAP and SMTP; Google Calendar and CalDAV; optional AI features. Everything is stored in a local SQLite database on the user's machine; there is no Velo server.
-- **This repo**: `red-stick-digital/velo`, a public fork of `avihaymenahem/velo` (Apache-2.0). Version `0.4.21` in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`. Upstream's last commit on `main` is `ec47a7a`, dated 2026-03-14.
+- **This repo**: `red-stick-digital/velo`, public, copied from `avihaymenahem/velo` (Apache-2.0). It was a GitHub fork until 2026-12-09, when it left the fork network; GitHub no longer lists it as a fork (`fork: false`, no parent). In these docs "the fork" means this repo, and "upstream" means `avihaymenahem/velo`. Version `0.4.21` in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`. Upstream's last commit on `main` is `ec47a7a`, dated 2026-03-14.
 - **Owner and approver**: Marshall.
 - **Goal**: fix known bugs, add features and upgrades, and later ship an iOS app (`docs/BACKLOG.md`).
 - **Status**: no fork change is merged yet. Draft PR 1 (branch `fix/known-bugs`) holds four bug fixes; `docs/BACKLOG.md` lists it.
@@ -60,8 +60,8 @@ The done gate, run from the repo root: `npx tsc --noEmit`, `npm run test`, `npm 
 
 ## 6. Repos, upstream, and secrets
 
-- **Repos**: this fork, `red-stick-digital/velo` (public, default branch `main`, no branch protection on 2026-12-09), and upstream, `avihaymenahem/velo`. Pull requests are assigned to Marshall's GitHub login, `marshall-naquin-rsd`.
-- **Upstream sync**: unverified how and when upstream changes are brought in; no merge from upstream has been made since the fork. `NEEDS DECISION` before the first one.
+- **Repos**: this repo, `red-stick-digital/velo` (public, default branch `main`, no branch protection on 2026-12-09, not linked to upstream on GitHub), and upstream, `avihaymenahem/velo`. Pull requests are assigned to Marshall's GitHub login, `marshall-naquin-rsd`.
+- **Upstream sync**: no merge from upstream has been made since the copy. With the repo out of the fork network, GitHub's sync button and pull requests to upstream are gone; bringing upstream changes in would be a git remote and a merge, and offering a fix upstream would need a fork of upstream. `NEEDS DECISION` before the first one.
 - **Secrets**: none are in this repo. Users enter their own Google OAuth client ID and secret, AI API keys and IMAP passwords in the app, which stores them in its local database (`docs/REF_security.md`). CI secrets for signing and releasing are named in `.github/workflows/release.yml`; whether any is set on this fork is unverified.
 - **Test data**: unit tests mock Tauri and the database (`src/test/mocks/`). No test touches a real mailbox.
 

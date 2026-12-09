@@ -1,6 +1,6 @@
 # Working rules: Velo
 
-Marshall owns this fork and approves every result. Velo is a desktop email client (Tauri v2, Rust, React 19, TypeScript, local SQLite) forked from `avihaymenahem/velo`, Apache-2.0. This repo, `red-stick-digital/velo`, is public: everything committed here can be read by anyone.
+Marshall owns this fork and approves every result. Velo is a desktop email client (Tauri v2, Rust, React 19, TypeScript, local SQLite) copied from `avihaymenahem/velo`, Apache-2.0, and detached from upstream's fork network on 2026-12-09. This repo, `red-stick-digital/velo`, is public: everything committed here can be read by anyone.
 
 ## Read before you start
 
