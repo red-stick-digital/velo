@@ -12,7 +12,7 @@ This file is the design and the phased plan. Nothing is built until Marshall app
 
 ## Status
 
-in progress (design written; D1, D2, D2a, D4 decided; waiting on D3 and approval of the Plan)
+in progress (design written; D1, D2, D2a, D3, D4 decided; waiting on D2b and Marshall's approval of the Plan and approval of the Plan)
 
 ## Model
 
@@ -55,7 +55,7 @@ After intake, the only thing the source account decides is how the message is an
 ### Phases (each a separate draft PR; each waits for the one before)
 
 - [ ] Phase 1, top tier: the intake function. Move the steps in item 2 out of Gmail sync into `src/services/intake/`, call it from both Gmail and IMAP delta sync, put notify last, route the Gmail-direct calls through `emailActions.ts`, and test the item 9 hypothesis. No migration and no UI change; filters, categories, smart labels, mute and notifications start working on IMAP accounts. Kept small so it can merge on its own.
-- [ ] Phase 2, top tier (crosses Rust and TypeScript): labels mirrored to the server per D2. IMAP `addLabel` and `removeLabel` stop being no-ops: applying a label moves the message to the label's folder per D2a, through the existing `moveToFolder()` and `imap_move_messages`, so no new Rust command is expected. PROVISIONAL until built: removing a label on IMAP moves the message back to the inbox. A global rule's label is created on each account when first used (Gmail label, IMAP folder). Because the server holds the label, the item 7 wipe on sync is correct behavior once the operation has reached the server; the offline queue covers the gap. No migration expected.
+- [ ] Phase 2, top tier (crosses Rust and TypeScript): labels mirrored to the server per D2. IMAP `addLabel` and `removeLabel` stop being no-ops: applying a label moves the message to the label's folder per D2a, through the existing `moveToFolder()` and `imap_move_messages`, so no new Rust command is expected. Removing a label on IMAP follows D2b. A global rule's label is created on each account when first used (Gmail label, IMAP folder). Because the server holds the label, the item 7 wipe on sync is correct behavior once the operation has reached the server; the offline queue covers the gap. No migration expected.
 - [ ] Phase 3, top tier (migration and UI): rules rewritten per D1. New criteria (receiving address or account, Cc, Reply-To, list header) and actions (move to folder, mute, set category, skip notification), all in one vocabulary shared with quick steps where they already overlap (`src/services/quickSteps/types.ts`, not yet read). A "run on existing mail" button.
 - [ ] Phase 4, top tier (UI and send path), confirmed by D4: one inbox across accounts, with replies sent from the receiving address per D3.
 
@@ -64,7 +64,8 @@ After intake, the only thing the source account decides is how the message is an
 - [x] D1, decided by Marshall 2026-12-09: one rule set for all accounts, with "received by" (address or account) as an optional criterion.
 - [x] D2, decided by Marshall 2026-12-09: labels mirror to the server: Gmail labels on Gmail, folders on IMAP.
 - [x] D2a, decided by Marshall 2026-12-09: on IMAP, applying a label moves the message into the label's folder (one label per message on IMAP).
-- [ ] NEEDS DECISION D3: what "reply-to address" means. Recommended: a reply is sent from the address that received the message; the sender's Reply-To header still decides who it goes to.
+- [x] D3, decided by Marshall 2026-12-09: "when we click reply, it replies via the same address it was sent to." A reply is sent from the address that received the message, through that account; the sender's Reply-To header still decides who it goes to.
+- [ ] NEEDS DECISION D2b: on IMAP, what removing a label does (move back to the inbox, or to the archive). Recommended: back to the inbox.
 - [x] D4, decided by Marshall 2026-12-09: yes, one inbox across all accounts, as phase 4 after the funnel works.
 
 ## Acceptance
@@ -106,3 +107,4 @@ Stop after the design and plan are written and the decision cards are posted. Bu
 - Marshall chose D2: mirror labels to the server. Grep `uid_copy` in `src-tauri/src/imap/client.rs`: used only as the fallback inside the move at line 461. Asked D2a (copy or move on IMAP).
 - Marshall chose D4: shared inbox across accounts, as phase 4.
 - Marshall chose D2a: move on IMAP. Phase 2 reuses `moveToFolder()`; no copy command needed.
+- Marshall answered D3 in words: replies go out via the address the message was sent to. Asked D2b (remove label on IMAP) and Plan approval.
