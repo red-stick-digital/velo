@@ -56,7 +56,8 @@ export function buildImapConfig(
 
 /**
  * Build a SmtpConfig from a DbAccount's SMTP fields.
- * Assumes the account's imap_password has already been decrypted.
+ * Uses smtp_password when set, otherwise falls back to imap_password.
+ * Assumes both passwords have already been decrypted.
  *
  * For OAuth2 accounts, pass a fresh `accessToken` obtained from
  * `ensureFreshToken()` — it will be used as the password field.
@@ -73,7 +74,7 @@ export function buildSmtpConfig(
   const password =
     authMethod === "oauth2" && accessToken
       ? accessToken
-      : account.imap_password ?? "";
+      : account.smtp_password || account.imap_password || "";
 
   return {
     host: account.smtp_host,

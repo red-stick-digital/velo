@@ -118,6 +118,18 @@ describe("buildSmtpConfig", () => {
     expect(config.password).toBe("smtp-oauth-token");
     expect(config.auth_method).toBe("oauth2");
   });
+
+  it("uses smtp_password when set (issue #252)", () => {
+    const account = createMockDbAccount({ smtp_password: "smtp-only-secret" });
+    expect(buildSmtpConfig(account).password).toBe("smtp-only-secret");
+    // IMAP config keeps using the IMAP password
+    expect(buildImapConfig(account).password).toBe("secret123");
+  });
+
+  it("falls back to imap_password when smtp_password is null", () => {
+    const account = createMockDbAccount({ smtp_password: null });
+    expect(buildSmtpConfig(account).password).toBe("secret123");
+  });
 });
 
 describe("imap_username override", () => {
