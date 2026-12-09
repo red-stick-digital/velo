@@ -7,6 +7,7 @@ vi.mock("../db/threads", () => ({
   upsertThread: vi.fn(),
   setThreadLabels: vi.fn(),
   getMutedThreadIds: vi.fn().mockResolvedValue(new Set()),
+  getThreadLabelIds: vi.fn().mockResolvedValue(["INBOX", "UNREAD"]),
 }));
 vi.mock("../db/messages", () => ({
   upsertMessage: vi.fn(),
@@ -32,7 +33,7 @@ vi.mock("@/services/categorization/ruleEngine", () => ({
   categorizeByRules: vi.fn().mockReturnValue("Primary"),
 }));
 vi.mock("../filters/filterEngine", () => ({
-  applyFiltersToMessages: vi.fn(),
+  applyFiltersToMessages: vi.fn().mockResolvedValue(new Map()),
 }));
 vi.mock("@/services/ai/categorizationManager", () => ({
   categorizeNewThreads: vi.fn(),

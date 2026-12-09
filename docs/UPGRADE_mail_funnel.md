@@ -12,7 +12,7 @@ This file is the design and the phased plan. Nothing is built until Marshall app
 
 ## Status
 
-in progress (all design decisions answered 2026-12-09; waiting on Marshall's approval to build phase 1)
+in progress (phase 1 built on this branch 2026-12-09, waiting on Marshall's review and a desktop-app try; phases 2 to 5 not started)
 
 ## Model
 
@@ -35,7 +35,7 @@ Out: how Gmail and IMAP fetch mail (the History API, UIDVALIDITY, folder sync); 
 6. Filter actions are `applyLabel`, `archive`, `trash`, `star`, `markRead` (`FilterActions` in `src/services/db/filters.ts`). Archive and trash are written as label changes (remove `INBOX`, add `TRASH`). On IMAP `addLabel` and `removeLabel` are no-ops with a warning (`imapSmtpProvider.ts`), so these actions would change only the local database there.
 7. Labels added locally do not survive IMAP sync: `setThreadLabels()` deletes every row in `thread_labels` for the thread and reinserts the provider's set (`src/services/db/threads.ts`).
 8. Reply recipients already honor the Reply-To header: `reply_to ?? from_address` (`ThreadView.tsx`, `ContextMenuPortal.tsx`). The sending account is the active account, with an optional send-as alias (`Composer.tsx`, `state.fromEmail ?? activeAccount.email`).
-9. Hypothesis, not verified: IMAP delta sync threads only the new messages (`buildThreads()`; the incremental `updateThreads()` in `threadBuilder.ts` is used only by tests), so a reply to an older thread may overwrite that thread's row and labels with the new messages alone. Phase 1 checks this with a test before relying on per-thread actions for IMAP.
+9. Tested 2026-12-09 (see Progress): IMAP delta sync threads only the new messages (`buildThreads()`; the incremental `updateThreads()` in `threadBuilder.ts` is used only by tests). The first guess, that a reply overwrites the older thread, was wrong: a reply whose only parent is already stored gets a thread id of its own, so it starts a separate conversation in Velo. The intake funnel does not depend on this (it acts on the new messages' own ids), but it is a bug.
 
 ### Proposed design
 
@@ -54,7 +54,7 @@ After intake, the only thing the source account decides is how the message is an
 
 ### Phases (each a separate draft PR; each waits for the one before)
 
-- [ ] Phase 1, top tier: the intake function. Move the steps in item 2 out of Gmail sync into `src/services/intake/`, call it from both Gmail and IMAP delta sync, put notify last, route the Gmail-direct calls through `emailActions.ts`, and test the item 9 hypothesis. No migration and no UI change; filters, categories, smart labels, mute and notifications start working on IMAP accounts. Kept small so it can merge on its own.
+- [x] Phase 1, top tier: the intake function. Move the steps in item 2 out of Gmail sync into `src/services/intake/`, call it from both Gmail and IMAP delta sync, put notify last, route the Gmail-direct calls through `emailActions.ts`, and test the item 9 hypothesis. No migration and no UI change; filters, categories, smart labels, mute and notifications start working on IMAP accounts. Kept small so it can merge on its own.
 - [ ] Phase 2, top tier (migration): app-side tags, like an image library's tags. One global tag list (not per account, per D1), any number of tags on each email, at the level D7 picks. Stored in new tables of their own, so provider sync never touches them (item 7). Tag from the list, the reading pane, rules, and quick steps; filter and search by tag (`tag:` in `searchParser.ts`). Provider labels and folders stay as read-only facts of where the mail came from. Migration number after draft PR 1's migration 24.
 - [ ] Phase 3, top tier (migration and UI): rules rewritten per D1. New criteria (receiving address or account, Cc, Reply-To, list header) and actions (move to folder, mute, set category, skip notification), all in one vocabulary shared with quick steps where they already overlap (`src/services/quickSteps/types.ts`, not yet read). A "run on existing mail" button.
 - [ ] Phase 4, top tier (UI and send path), confirmed by D4: one inbox across accounts, with replies sent from the receiving address per D3.
@@ -122,3 +122,15 @@ Stop after the design and plan are written and the decision cards are posted. Bu
 - Marshall chose D6a: star Velo-only.
 - Marshall chose D6c: spam reported to the server. D6b still open.
 - Marshall answered D6b in words: companion app planned, so one-way sync after intake. Added Phase 5. All design decisions answered; asked Plan approval for phase 1.
+- Marshall approved phase 1 (card, 2026-12-09). Built on this branch, so PR 3 carries the plan and phase 1 together.
+- Added `src/services/intake/intake.ts`: `runIntake()` (mute, filters, category with auto-archive and held delivery, smart labels, notify, AI categorization), `categorizeThread()`, `isIncoming()` (unread and in INBOX), `loadAutoArchiveCategories()` (moved from `gmail/sync.ts`).
+- `src/services/gmail/sync.ts`: delta sync collects new unread inbox messages and calls `runIntake()` once after the cycle; `processAndStoreThread()` categorizes only on initial sync, through `categorizeThread()`; the direct `client.modifyThread()` calls for auto-archive and mute are gone (now `archiveThread()` in `emailActions.ts`).
+- `src/services/imap/imapSync.ts`: `imapDeltaSync()` calls `runIntake()` with the stored messages before it returns.
+- `src/services/filters/filterEngine.ts`: `applyFiltersToMessages()` now calls `archiveThread`, `trashThread`, `markThreadRead`, `starThread` with the matched messages' ids (IMAP needs them; on 2026-12-09 it passed `[]` and used label changes that are no-ops on IMAP), and returns the merged result per thread. `FilterResult` gains `archive` and `trash`.
+- Behavior changes, all on purpose: (1) filters, categories, auto-archive, held delivery, mute, smart labels and notifications now run on IMAP accounts; (2) notify runs last and skips a thread that a filter archived, trashed, or marked read, or that was auto-archived or held; (3) a new message in a muted thread is archived and skips filters (before, filters still ran); (4) Gmail delta sync re-categorizes only threads with new incoming mail, not every thread whose labels changed; (5) AI categorization after a sync runs only when new mail came in.
+- `src/services/gmail/sync.test.ts`: mocks gained `getThreadLabelIds` and a `Map` result for `applyFiltersToMessages`; its three notification tests are unchanged and pass.
+- New tests: `src/services/intake/intake.test.ts` (10), `src/services/filters/filterEngine.apply.test.ts` (4).
+- Item 9 test (temporary, not committed): `buildThreads()` on a root alone gave `imap-thread-12a4c41c`; on a reply alone with In-Reply-To and References set to the root gave `imap-thread-cc8be742`. Different ids, so the reply starts its own conversation. SUGGESTION: fix in its own PR (upstream could take it), by threading new IMAP messages against stored ones (`updateThreads()` exists, unused).
+- `npx tsc --noEmit`: clean. `npm run build`: built. `npm run test`: first full run on this branch showed 3 failed tests in 1 file, not captured (no file name kept); 10 full runs since on this branch, 1,574 of 1,574 passed each time; 3 runs on `main` passed 1,560 of 1,560. Not reproduced; flagged.
+- Docs: `docs/REF_email_providers.md` lives on draft PR 2's branch, not here. When both merge, its Gmail line "Filters ... are not called from the IMAP sync" must change to: filters and the other intake steps run for both providers through `src/services/intake/intake.ts`.
+- What only the desktop app can prove: on an IMAP account, make a filter (From contains a test address, action Archive), send a message from that address, and check it leaves the inbox on the server with no notification; then send one that matches no filter and check a notification appears.

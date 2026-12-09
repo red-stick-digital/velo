@@ -1,7 +1,7 @@
 import type { FilterCriteria, FilterActions } from "../db/filters";
 import { getEnabledFiltersForAccount } from "../db/filters";
 import type { ParsedMessage } from "../gmail/messageParser";
-import { addThreadLabel, removeThreadLabel, markThreadRead, starThread } from "../emailActions";
+import { addThreadLabel, archiveThread, trashThread, markThreadRead, starThread } from "../emailActions";
 
 /**
  * Check if a parsed message matches the given filter criteria.
@@ -43,6 +43,8 @@ export interface FilterResult {
   removeLabelIds: string[];
   markRead: boolean;
   star: boolean;
+  archive: boolean;
+  trash: boolean;
 }
 
 /**
@@ -74,19 +76,27 @@ export function computeFilterActions(actions: FilterActions): FilterResult {
     removeLabelIds,
     markRead: actions.markRead ?? false,
     star: actions.star ?? false,
+    archive: actions.archive ?? false,
+    trash: actions.trash ?? false,
   };
 }
 
+/** Labels the filter engine carries out as actions, not as label changes. */
+const ACTION_LABEL_IDS = new Set(["INBOX", "TRASH", "STARRED"]);
+
 /**
  * Apply all enabled filters to a set of new messages for the given account.
- * Modifies threads via the Gmail API and updates local DB.
+ * Every change goes through the emailActions wrappers, with the matched
+ * messages' ids, so it works the same for Gmail and IMAP accounts.
+ * Returns the merged result per thread for each thread a filter matched.
  */
 export async function applyFiltersToMessages(
   accountId: string,
   messages: ParsedMessage[],
-): Promise<void> {
+): Promise<Map<string, FilterResult>> {
+  const threadActions = new Map<string, FilterResult>();
   const filters = await getEnabledFiltersForAccount(accountId);
-  if (filters.length === 0) return;
+  if (filters.length === 0) return threadActions;
 
   // Pre-parse filter JSON once (not per-message) to avoid O(M×F) parse operations
   const parsedFilters = filters.flatMap((filter) => {
@@ -99,10 +109,10 @@ export async function applyFiltersToMessages(
       return [];
     }
   });
-  if (parsedFilters.length === 0) return;
+  if (parsedFilters.length === 0) return threadActions;
 
-  // Group actions by threadId so we can batch modifications
-  const threadActions = new Map<string, FilterResult>();
+  // Group actions and matched message ids by threadId
+  const threadMessageIds = new Map<string, string[]>();
 
   for (const msg of messages) {
     for (const { criteria, actions } of parsedFilters) {
@@ -115,9 +125,14 @@ export async function applyFiltersToMessages(
           existing.removeLabelIds.push(...result.removeLabelIds);
           existing.markRead = existing.markRead || result.markRead;
           existing.star = existing.star || result.star;
+          existing.archive = existing.archive || result.archive;
+          existing.trash = existing.trash || result.trash;
         } else {
           threadActions.set(msg.threadId, result);
         }
+        const ids = threadMessageIds.get(msg.threadId) ?? [];
+        if (!ids.includes(msg.id)) ids.push(msg.id);
+        threadMessageIds.set(msg.threadId, ids);
       }
     }
   }
@@ -125,30 +140,30 @@ export async function applyFiltersToMessages(
   // Apply combined actions per thread in parallel
   await Promise.allSettled(
     [...threadActions].map(async ([threadId, result]) => {
-      const addLabels = [...new Set(result.addLabelIds)];
-      const removeLabels = [...new Set(result.removeLabelIds)];
+      const messageIds = threadMessageIds.get(threadId) ?? [];
+      const addLabels = [...new Set(result.addLabelIds)].filter((l) => !ACTION_LABEL_IDS.has(l));
 
       try {
-        // Apply label changes via provider
         for (const labelId of addLabels) {
           await addThreadLabel(accountId, threadId, labelId);
         }
-        for (const labelId of removeLabels) {
-          await removeThreadLabel(accountId, threadId, labelId);
-        }
-
-        // Mark as read via provider
         if (result.markRead) {
-          await markThreadRead(accountId, threadId, [], true);
+          await markThreadRead(accountId, threadId, messageIds, true);
         }
-
-        // Star via provider
         if (result.star) {
-          await starThread(accountId, threadId, [], true);
+          await starThread(accountId, threadId, messageIds, true);
+        }
+        // Trash wins over archive; both take the thread out of the inbox
+        if (result.trash) {
+          await trashThread(accountId, threadId, messageIds);
+        } else if (result.archive) {
+          await archiveThread(accountId, threadId, messageIds);
         }
       } catch (err) {
         console.error(`Failed to apply filter actions to thread ${threadId}:`, err);
       }
     }),
   );
+
+  return threadActions;
 }
