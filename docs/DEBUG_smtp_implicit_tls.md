@@ -9,7 +9,7 @@ SMTP TLS bug fix (approved, top tier, send path). In src-tauri/src/smtp/client.r
 
 Also (Marshall, 2026-12-09): record in docs/BACKLOG.md, in this same change, that PR 1's quoted IMAP password was proven in the app.
 ## Status
-in progress
+in review (draft PR 6)
 ## Model
 Top tier: "touches the send path" (AGENTS.md, Model tiers). Session runs on Opus 5.5.
 ## Scope
@@ -21,7 +21,7 @@ Out: the `"starttls"` and plain arms, IMAP, the TypeScript send path, PR 1's bra
 - [x] Change `Tls::Required` to `Tls::Wrapper` in the `"tls"` arm only. The test passes.
 - [x] Done gate (one pre-existing, unrelated failure; see Progress).
 - [x] In the app on this branch: a new account (carol) with SMTP 127.0.0.1, port 3465, SSL/TLS, self-signed accepted; send a message; read it from the recipient's mailbox.
-- [x] Docs, then a draft pull request.
+- [x] Docs, then a draft pull request (PR 6).
 ## Acceptance
 - [x] `cargo test` in `src-tauri`: the new test fails before the fix and passes after
 - [ ] Done gate (`docs/STARTER.md`, section 5) green: not fully; `npm run test` has 1 failure that predates this branch (Progress)
@@ -53,3 +53,4 @@ Draft pull request open on GitHub, assigned to Marshall. No merge.
 - Seen in GreenMail's log during the same run, not acted on: `UidCommand| Error processing command: Expected end-of-line, found more character(s): F`. Unverified hypothesis: `fetch_messages()` in `src-tauri/src/imap/client.rs` sends `UID FLAGS INTERNALDATE BODY.PEEK[]` without parentheses, GreenMail rejects it, and that is why the raw-TCP fallback runs against GreenMail.
 - SUGGESTION: check that hypothesis as its own debug; RFC 3501 wants several fetch items in parentheses.
 - Docs: `docs/BACKLOG.md` (In review, PR 1 quoted password proven; Bugs, SMTP line), `docs/REF_email_providers.md` (IMAP and SMTP, `accept_invalid_certs` bullet), `docs/STARTER.md` (section 8, step 2).
+- Draft PR 6 opened on red-stick-digital/velo, assigned to and review requested from marshall-naquin-rsd. Stop point reached.
