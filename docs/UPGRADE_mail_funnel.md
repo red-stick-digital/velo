@@ -12,7 +12,7 @@ This file is the design and the phased plan. Nothing is built until Marshall app
 
 ## Status
 
-in progress (design written; waiting on Marshall's decisions D1 to D4 and approval of the Plan)
+in progress (design written; D1 decided; waiting on Marshall's decisions D2 to D4 and approval of the Plan)
 
 ## Model
 
@@ -61,7 +61,7 @@ After intake, the only thing the source account decides is how the message is an
 
 ### Decisions for Marshall
 
-- [ ] NEEDS DECISION D1: rule scope. Recommended: one rule set for all accounts, with "received by" as an optional criterion.
+- [x] D1, decided by Marshall 2026-12-09: one rule set for all accounts, with "received by" (address or account) as an optional criterion.
 - [ ] NEEDS DECISION D2: where labels live. Recommended: labels live in the app; archive, trash, read, and star still sync to the server.
 - [ ] NEEDS DECISION D3: what "reply-to address" means. Recommended: a reply is sent from the address that received the message; the sender's Reply-To header still decides who it goes to.
 - [ ] NEEDS DECISION D4: one inbox across all accounts. Recommended: yes, as phase 4, after the funnel works.
@@ -101,3 +101,4 @@ Stop after the design and plan are written and the decision cards are posted. Bu
 - Grep `threadBuilder` exports: `buildThreads` used by `imapSync.ts`; `updateThreads` has no caller outside its tests. Item 9 stays a hypothesis.
 - Draft PR 1 (`fix/known-bugs`) touches `migrations.ts` (adds 24), `connection.ts`, `accounts.ts`, Rust IMAP and SMTP clients; it does not touch sync, filters, or `emailActions.ts`. Phase 1 has no migration and does not conflict; phases 2 and 3 number their migrations after 24.
 - SUGGESTION: `src/services/quickSteps/` was not read; phase 3 reads it before defining the shared action list.
+- Marshall chose D1: one rule set for all accounts. Phase 3 replaces per-account `filter_rules` with a global set; needs a migration (rebuild, since `account_id` is NOT NULL).
