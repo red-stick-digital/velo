@@ -9,7 +9,7 @@ Open work, most important first. One line each; details go in a task file when t
 
 ## Before any fork build goes to anyone
 
-- Point the updater at this fork: a new signing key pair held by Marshall, its public key and this fork's `latest.json` in `src-tauri/tauri.conf.json` (`docs/REF_build_and_release.md`, Auto-update). NEEDS DECISION.
+- Draft PR 4 turns the auto-updater off until the fork has its own releases. Later, to turn it back on: a new signing key pair held by Marshall, its public key and this fork's `latest.json` in `src-tauri/tauri.conf.json`, then `UPDATES_ENABLED = true` in `src/services/updateManager.ts` (`docs/REF_build_and_release.md`, Auto-update). NEEDS DECISION on when.
 - Decide what the release workflows do on the fork: release-please, the build, Flatpak, and the Homebrew job that writes to upstream's tap (`docs/REF_build_and_release.md`, What a fork release would do today). NEEDS DECISION.
 - A pull request check that runs the type check, the tests and the build, since none runs today. NEEDS DECISION.
 

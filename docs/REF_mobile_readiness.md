@@ -17,7 +17,7 @@ What in today's code helps or blocks an iOS build. Read in the code on `main` at
 - Pop-out windows (`thread-*`, `compose-*`) are made with `WebviewWindow` (`docs/REF_architecture.md`, Windows).
 - Background work (sync every 60 s, the queue, update checks) runs on `setInterval` timers in the webview (`docs/REF_architecture.md`, Background work).
 - Google OAuth redirects to a loopback server on `127.0.0.1:17248` run by Rust (`docs/REF_security.md`, OAuth).
-- The updater points at upstream's desktop releases (`docs/REF_build_and_release.md`).
+- The updater points at upstream's desktop releases; draft PR 4 turns it off (`docs/REF_build_and_release.md`, Auto-update).
 
 ## Open facts (unverified)
 

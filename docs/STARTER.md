@@ -115,7 +115,7 @@ Not a file tree; `git ls-files` prints that.
 
 ## 9. Traps on this project
 
-- **A fork build updates itself from upstream**: `tauri.conf.json` points the updater at upstream's `releases/latest/download/latest.json` with upstream's public key, and `src/services/updateManager.ts` checks every four hours. A build of this fork would offer to replace itself with upstream's release. Change both before any build goes to anyone (`docs/REF_build_and_release.md`).
+- **A fork build updates itself from upstream**: `tauri.conf.json` points the updater at upstream's `releases/latest/download/latest.json` with upstream's public key, and `src/services/updateManager.ts` checks every four hours. A build of this fork would offer to replace itself with upstream's release. Change both before any build goes to anyone (`docs/REF_build_and_release.md`). Draft PR 4 turns updates off; once it merges this trap becomes "updates are off by default".
 - **Upstream's CLAUDE.md was stale**: on 2026-12-09 it listed 11 IMAP commands (there are 17), 19 migrations (there are 23), 37 tables (36 names, counting `_migrations` and `messages_fts`), and no CalDAV, Microsoft or Yahoo OAuth. Trust the REF files and the code, not old counts.
 - **`cargo test` may not build in a cloud container**: on 2026-12-09 `pkg-config` found no `webkit2gtk-4.1` there, which Tauri needs on Linux. Rust changes are proven on the Mac, or the container first installs the Linux libraries `.github/workflows/release.yml` lists (`docs/REF_build_and_release.md`, Workflows; not yet tried in a container).
 - **A cloud container runs Node 22**: `node --version` printed `v22.23.5` on 2026-12-09. `CONTRIBUTING.md` asks for Node 18 or later; no `.nvmrc` pins a version.

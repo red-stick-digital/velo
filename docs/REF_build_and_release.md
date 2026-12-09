@@ -29,6 +29,8 @@ Linux build libraries, as `release.yml` installs them: `libwebkit2gtk-4.1-dev`, 
 - `src/services/updateManager.ts` checks at startup and every four hours, and installing an update downloads it, installs it, and relaunches the app (`relaunch` from `tauri-plugin-process`).
 - So a build of this fork, unchanged, would look for upstream's releases and accept upstream's signed builds. Before a fork build goes to anyone, the endpoint and public key must point at this fork with a key pair Marshall holds (`docs/BACKLOG.md`).
 
+**Pending in draft PR 4**: updates off by default. `UPDATES_ENABLED = false` in `updateManager.ts` (no background or manual check; `installUpdate` throws), `plugins.updater.endpoints` set to `[]` with upstream's public key left unused, and Settings, About, Updates says updates are turned off in this build. The plugin stays registered in `lib.rs`. To turn updates back on: a new key pair, this fork's public key and `latest.json` URL in `tauri.conf.json`, then `UPDATES_ENABLED = true`. This section is rewritten when PR 4 merges.
+
 ## What a fork release would do today
 
 If Actions is enabled, the first `feat:` or `fix:` commit merged into `main` makes release-please open a release pull request on this fork. Merging that pull request would tag the fork, build, and then try to push a cask to upstream's Homebrew tap, which fails without that token. `NEEDS DECISION` before any release: keep, change, or switch off these workflows on the fork.
