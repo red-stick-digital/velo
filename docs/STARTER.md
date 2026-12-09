@@ -112,6 +112,22 @@ Not a file tree; `git ls-files` prints that.
 1. Shortcuts: `src/constants/shortcuts.ts` and `docs/keyboard-shortcuts.md`.
 2. Help cards: run the `document-feature` skill.
 
+### Test mail against a local server
+
+No real mailbox is needed to test IMAP and SMTP in the app. GreenMail (`greenmail/standalone`, v2.1.17 on 2026-12-09) runs a throwaway mail server in Docker:
+
+1. Start it, listening on this machine only, with invented users on `example.com` (write your own throwaway passwords in place of `<pw>`):
+   ```bash
+   docker run -d --name velo-testmail \
+     -p 127.0.0.1:3025:3025 -p 127.0.0.1:3143:3143 -p 127.0.0.1:3465:3465 -p 127.0.0.1:3993:3993 \
+     -e GREENMAIL_OPTS='-Dgreenmail.setup.test.all -Dgreenmail.hostname=0.0.0.0 -Dgreenmail.tls.keystore.file=/home/greenmail/greenmail.p12 -Dgreenmail.tls.keystore.password=changeit -Dgreenmail.users.login=email -Dgreenmail.users=alice:<pw>@example.com,bob:<pw>@example.com' \
+     greenmail/standalone:latest
+   ```
+   This replaces the image's own `GREENMAIL_OPTS` (`docker image inspect` shows it): the keystore options are the image's defaults, and leaving out its `-Dgreenmail.auth.disabled` makes a wrong password fail. `greenmail.users.login=email` makes the full address the login.
+2. In Velo, add an IMAP / SMTP account: server `127.0.0.1`; IMAP port 3993, SSL/TLS, "Accept self-signed certificates" ticked; SMTP port 3025, STARTTLS. SMTP on 3465 with SSL/TLS fails until the bug in `docs/BACKLOG.md`, Bugs, is fixed.
+3. Read what arrived, with every header, from the command line: `curl -k --user '<address>:<pw>' 'imaps://127.0.0.1:3993/INBOX;UID=<n>'`. Send from a test user with `curl --ssl-reqd -k --url smtp://127.0.0.1:3025 --user '<address>:<pw>' --mail-from <address> --mail-rcpt <address> -T <file>`.
+4. `docker rm -f velo-testmail` removes the server and its mail. The account stays in the dev database (`docs/REF_database.md`, Connection) until it is removed in Settings, Accounts.
+
 ## 9. Traps on this project
 
 - **A fork build updates itself from upstream**: `tauri.conf.json` points the updater at upstream's `releases/latest/download/latest.json` with upstream's public key, and `src/services/updateManager.ts` checks every four hours. A build of this fork would offer to replace itself with upstream's release. Change both before any build goes to anyone (`docs/REF_build_and_release.md`). Draft PR 4 turns updates off; once it merges this trap becomes "updates are off by default".

@@ -5,7 +5,7 @@ Where credentials are kept, how they are protected, and what guards the user aga
 ## Credentials at rest
 
 - `src/utils/crypto.ts`: AES-GCM with a 256-bit key and a 12-byte IV from `crypto.getRandomValues`, through the Web Crypto API. A stored value is `iv:ciphertext` in base64. `isEncrypted()` tells an encrypted value from plaintext, so values saved before encryption still load.
-- The key is generated on first launch and written as base64 to the file `velo.key` in the app data folder (`BaseDirectory.AppData`, through `tauri-plugin-fs`). It is not in the macOS Keychain or any OS store. Whether that folder is the one that holds `velo.db` is unverified (`docs/REF_database.md`, Connection).
+- The key is generated on first launch and written as base64 to the file `velo.key` in the app data folder (`BaseDirectory.AppData`, through `tauri-plugin-fs`). It is not in the macOS Keychain or any OS store. On macOS it is the same folder as `velo.db`, `~/Library/Application Support/com.velomail.app/` (seen on disk 2026-12-09; `docs/REF_database.md`, Connection). Windows and Linux: unverified.
 - Encrypted in `accounts` (`src/services/db/accounts.ts`): `access_token`, `refresh_token`, `imap_password`, `oauth_client_secret`. When decryption fails, the raw value is used and a warning is logged.
 - Encrypted in `settings` through `setSecureSetting()` (`src/services/db/settings.ts`): `google_client_secret`, `claude_api_key`, `openai_api_key`, `gemini_api_key`, `copilot_api_key`. `google_client_id` is stored plain.
 - Draft PR 1 adds `smtp_password`, encrypted the same way.

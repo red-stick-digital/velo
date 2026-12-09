@@ -5,7 +5,7 @@ The local SQLite database: connection, migrations, tables, and the helpers every
 ## Connection
 
 - `tauri-plugin-sql` with the `sqlite` feature, preloaded as `sqlite:velo.db` (`plugins.sql.preload` in `src-tauri/tauri.conf.json`, an array).
-- Where the file lives on disk: unverified. The plugin's default folder for the app id `com.velomail.app` has not been read in the plugin's source.
+- Where the file lives on disk: on macOS, `~/Library/Application Support/com.velomail.app/velo.db`, seen on disk with a dev build (`npm run tauri dev`) on 2026-12-09. Windows and Linux: unverified. Every branch run with `npm run tauri dev` shares this one file. An installed build with the same app id most likely uses it too (unverified).
 - `getDb()` in `src/services/db/connection.ts` caches one `Database` handle from `Database.load("sqlite:velo.db")`. Every query goes through it, from TypeScript in the webview.
 - `withTransaction(fn)` in the same file queues transactions one behind another with a promise chain, then runs `BEGIN TRANSACTION`, `fn`, `COMMIT`, with `ROLLBACK` on error. Reads outside it are not queued.
 - Other helpers there: `buildDynamicUpdate()`, `selectFirstBy()`, `existsBy()`, `boolToInt()` (SQLite stores booleans as 0 and 1).
