@@ -8,7 +8,7 @@ Project facts for anyone starting a task. The working rules, the task-file skele
 - **This repo**: `red-stick-digital/velo`, public, copied from `avihaymenahem/velo` (Apache-2.0). It was a GitHub fork until 2026-12-09, when it left the fork network; GitHub no longer lists it as a fork (`fork: false`, no parent). In these docs "the fork" means this repo, and "upstream" means `avihaymenahem/velo`. Version `0.4.21` in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`. Upstream's last commit on `main` is `ec47a7a`, dated 2026-03-14.
 - **Owner and approver**: Marshall.
 - **Goal**: fix known bugs, add features and upgrades, and later ship an iOS app (`docs/BACKLOG.md`).
-- **Status**: no fork change is merged yet. Draft PR 1 (branch `fix/known-bugs`) holds four bug fixes; `docs/BACKLOG.md` lists it.
+- **Status**: the working docs (`AGENTS.md`, this file and the REF files) were merged on 2026-12-09 (PR #2, `docs/archive/HISTORY.md`); no code change is merged yet. Draft PR 1 (branch `fix/known-bugs`) holds four bug fixes; `docs/BACKLOG.md` lists it.
 
 ## 2. Rules that bind every task
 

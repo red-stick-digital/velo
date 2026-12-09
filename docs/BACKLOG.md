@@ -5,7 +5,6 @@ Open work, most important first. One line each; details go in a task file when t
 ## In review
 
 - Draft PR 1, branch `fix/known-bugs`: Bcc stripped before SMTP send (#297), a separate encrypted SMTP password (#252), quotes escaped in IMAP passwords (#256), and one SQLite connection in WAL mode (#240). Tests pass in the PR. Run in the desktop app on macOS on 2026-12-09 against a local test server (`docs/STARTER.md`, section 8, Test mail against a local server): Bcc stripping proven (neither the To nor the Bcc recipient's copy has a `Bcc:` header) and the separate SMTP password proven (saved encrypted, and a send succeeded while the IMAP password was deliberately wrong). Quoted IMAP passwords and the single-connection pool rest on their unit tests (`cargo test`: 15 passed); the quoting only runs on the raw-TCP fallback, which a normal login does not reach. When it merges, update `docs/REF_database.md`, `docs/REF_email_providers.md` and `docs/REF_architecture.md`, sections marked "Pending in draft PR 1".
-- This docs set (`AGENTS.md`, `docs/STARTER.md`, `docs/GUARDRAILS.md`, the REF files): Marshall's acceptance, and each line marked PROVISIONAL.
 
 ## Bugs
 
