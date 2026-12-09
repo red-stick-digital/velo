@@ -22,7 +22,6 @@ The stack's standing rules are in `docs/GUARDRAILS.md`. These are this project's
 | A stored credential (OAuth tokens, IMAP password, OAuth client secret, AI API key) is encrypted with `encryptValue()` from `src/utils/crypto.ts`, or stored with `setSecureSetting()` in `src/services/db/settings.ts` | review only |
 | The schema changes only by a new entry at the end of the list in `src/services/db/migrations.ts`. A migration that has shipped in a release is never edited | review only; `src/services/db/migrations.test.ts` covers the statement splitter, not this rule |
 | A new Tauri plugin or permission is added to `src-tauri/capabilities/default.json`, and a new outbound host to the `csp` in `src-tauri/tauri.conf.json`, in the same change, each named in the pull request | review only |
-| A fix that upstream could take stays in a pull request of its own, with no fork-only change in it, so it can be offered upstream | review only |
 
 ## 3. Scope
 
@@ -76,7 +75,7 @@ Not a file tree; `git ls-files` prints that.
 | Finished work | `docs/archive/HISTORY.md` | |
 | Stack lessons | `docs/GUARDRAILS.md` | |
 | Architecture facts | `docs/REF_*.md` | One per area; `AGENTS.md`, Read before you start, gives which |
-| Upstream's public docs | `docs/architecture.md`, `docs/development.md`, `docs/keyboard-shortcuts.md`, `README.md`, `CONTRIBUTING.md`, `SECURITY.md` | Kept as upstream wrote them; a REF wins where they disagree |
+| Public overview docs | `docs/architecture.md`, `docs/development.md`, `docs/keyboard-shortcuts.md`, `README.md`, `CONTRIBUTING.md`, `SECURITY.md` | First written upstream; the first five corrected against the code 2026-12-09. A REF wins where they disagree |
 | Rust backend | `src-tauri/src/` | `lib.rs` (plugins, tray, windows, command list), `commands.rs` (IMAP and SMTP commands), `oauth.rs`, `imap/`, `smtp/` |
 | Tauri config, permissions | `src-tauri/tauri.conf.json`, `src-tauri/capabilities/default.json` | |
 | Entry and windows | `src/main.tsx`, `src/App.tsx`, `src/ThreadWindow.tsx`, `src/ComposerWindow.tsx` | |
@@ -118,7 +117,7 @@ Not a file tree; `git ls-files` prints that.
 - **A fork build updates itself from upstream**: `tauri.conf.json` points the updater at upstream's `releases/latest/download/latest.json` with upstream's public key, and `src/services/updateManager.ts` checks every four hours. A build of this fork would offer to replace itself with upstream's release. Change both before any build goes to anyone (`docs/REF_build_and_release.md`). Draft PR 4 turns updates off; once it merges this trap becomes "updates are off by default".
 - **Upstream's CLAUDE.md was stale**: on 2026-12-09 it listed 11 IMAP commands (there are 17), 19 migrations (there are 23), 37 tables (36 names, counting `_migrations` and `messages_fts`), and no CalDAV, Microsoft or Yahoo OAuth. Trust the REF files and the code, not old counts.
 - **`cargo test` may not build in a cloud container**: on 2026-12-09 `pkg-config` found no `webkit2gtk-4.1` there, which Tauri needs on Linux. Rust changes are proven on the Mac, or the container first installs the Linux libraries `.github/workflows/release.yml` lists (`docs/REF_build_and_release.md`, Workflows; not yet tried in a container).
-- **A cloud container runs Node 22**: `node --version` printed `v22.23.5` on 2026-12-09. `CONTRIBUTING.md` asks for Node 18 or later; no `.nvmrc` pins a version.
+- **A cloud container runs Node 22**: `node --version` printed `v22.23.5` on 2026-12-09. Vite 7 needs Node 20.19+ or 22.12+ (its `engines` field); upstream's release workflow uses Node 20; no `.nvmrc` pins a version.
 - **The Tauri SQL preload must be an array**: `plugins.sql.preload` in `tauri.conf.json` is `["sqlite:velo.db"]`, never an object.
 - **Single instance comes first**: `tauri_plugin_single_instance` must be the first plugin registered in `lib.rs`; the code says so.
 - **Close hides the main window**: closing `main` hides it to the tray (`on_window_event` in `lib.rs`); Quit is in the tray menu.

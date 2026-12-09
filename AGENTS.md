@@ -16,7 +16,7 @@ Marshall owns this fork and approves every result. Velo is a desktop email clien
 | The iOS app, or anything that must also run on mobile | `docs/REF_mobile_readiness.md` |
 | A stack-level choice (data access, schema, credentials, email, dates, secrets, testing, AI) | `docs/GUARDRAILS.md`: section 1, then each section whose heading matches |
 
-Most tasks touch more than one row. Read every row that applies. `docs/architecture.md`, `docs/development.md` and `docs/keyboard-shortcuts.md` are upstream's public docs, kept so upstream merges stay clean; where they and a REF disagree, the REF and the code win.
+Most tasks touch more than one row. Read every row that applies. `docs/architecture.md`, `docs/development.md`, `docs/keyboard-shortcuts.md`, `README.md` and `CONTRIBUTING.md` are the public overview docs, first written upstream and corrected against the code on 2026-12-09 (Marshall, 2026-12-09); keep them correct when a change touches what they say. Where they and a REF disagree, the REF and the code win.
 
 ## Rules
 
@@ -67,7 +67,7 @@ Marshall falls back to other models when the usual ones run out. They work faste
 2. Every pull request opens as a draft, carries the template in `.github/pull_request_template.md`, and is assigned to Marshall for review.
 3. Only Marshall merges into `main`, or a session on his word for that pull request. Exception: once Marshall has reviewed a docs-only pull request once, the session that opened it may merge it without asking again (Marshall, 2026-12-09). Code, migrations and releases still wait for his word.
 4. Commit messages follow Conventional Commits (`.claude/skills/commit/SKILL.md`), because release-please reads them (`docs/REF_build_and_release.md`).
-5. One concern per pull request: a docs-only change does not ride along with code, and a fix that may go upstream stays separate from fork-only work.
+5. One concern per pull request: a docs-only change does not ride along with code. Nothing from this repo is offered back to upstream (Marshall, 2026-12-09).
 
 ## Task files
 

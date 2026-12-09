@@ -23,7 +23,7 @@ Order not yet set by Marshall.
 
 ## Docs
 
-- Upstream's `docs/architecture.md`, `docs/development.md` and `CONTRIBUTING.md` carry counts and versions the REF files have since corrected (for example Node 18 in `CONTRIBUTING.md`, Node 20 in CI). SUGGESTION: leave them for upstream merges, or correct them; Marshall's call.
+- Upstream's docs were corrected against the code on 2026-12-09 (Marshall, 2026-12-09). `docs/keyboard-shortcuts.md`, `README.md` beyond its Node line, and `SECURITY.md` were not checked line by line.
 
 ## Suggestions from the doc review (2026-12-09)
 
