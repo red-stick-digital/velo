@@ -65,7 +65,7 @@ After intake, the only thing the source account decides is how the message is an
 - [x] ~~D2: labels mirror to the server~~ and ~~D2a: on IMAP a label moves the message~~. Superseded 2026-12-09 by Marshall's message: tags work like Eagle, many per email (his example: Tax, Finance, Bills, RSD), and after mail comes in it is disconnected from the service it came through. An IMAP message sits in one folder, so many tags cannot be folder moves.
 - [x] D3, decided by Marshall 2026-12-09: "when we click reply, it replies via the same address it was sent to." A reply is sent from the address that received the message, through that account; the sender's Reply-To header still decides who it goes to.
 - [x] D2b: withdrawn; answered by the tag model above.
-- [ ] NEEDS DECISION D5: tags live only in Velo. Recommended: yes.
+- [x] D5, decided by Marshall 2026-12-09: tags live only in Velo, never written to Gmail or IMAP.
 - [ ] NEEDS DECISION D6: whether archive, trash, read, and star still change the mail on the server. Recommended: yes, so other devices stay in step; tags stay app-only.
 - [ ] NEEDS DECISION D7: tags go on each message or on the whole conversation. Recommended: the whole conversation, since the list shows conversations.
 - [x] D4, decided by Marshall 2026-12-09: yes, one inbox across all accounts, as phase 4 after the funnel works.
@@ -111,3 +111,4 @@ Stop after the design and plan are written and the decision cards are posted. Bu
 - Marshall chose D2a: move on IMAP. Phase 2 reuses `moveToFolder()`; no copy command needed.
 - Marshall answered D3 in words: replies go out via the address the message was sent to. Asked D2b (remove label on IMAP) and Plan approval.
 - Marshall (2026-12-09), answering D2b: tags like Eagle, many per email, mail disconnected from its source after intake. This conflicts with D2 and D2a; both marked superseded. Phase 2 rewritten as app-side tags in their own tables. Asked D5 to D7.
+- Marshall chose D5: tags Velo-only.
