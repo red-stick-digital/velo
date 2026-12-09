@@ -67,7 +67,7 @@ After intake, the only thing the source account decides is how the message is an
 - [x] D2b: withdrawn; answered by the tag model above.
 - [x] D5, decided by Marshall 2026-12-09: tags live only in Velo, never written to Gmail or IMAP.
 - [ ] NEEDS DECISION D6: whether archive, trash, read, and star still change the mail on the server. Recommended: yes, so other devices stay in step; tags stay app-only.
-- [ ] NEEDS DECISION D7: tags go on each message or on the whole conversation. Recommended: the whole conversation, since the list shows conversations.
+- [x] D7, decided by Marshall 2026-12-09: tags go on the whole conversation (thread).
 - [x] D4, decided by Marshall 2026-12-09: yes, one inbox across all accounts, as phase 4 after the funnel works.
 
 ## Acceptance
@@ -112,3 +112,4 @@ Stop after the design and plan are written and the decision cards are posted. Bu
 - Marshall answered D3 in words: replies go out via the address the message was sent to. Asked D2b (remove label on IMAP) and Plan approval.
 - Marshall (2026-12-09), answering D2b: tags like Eagle, many per email, mail disconnected from its source after intake. This conflicts with D2 and D2a; both marked superseded. Phase 2 rewritten as app-side tags in their own tables. Asked D5 to D7.
 - Marshall chose D5: tags Velo-only.
+- Marshall chose D7: tags per conversation. D6 answered Other; waiting on his words.
