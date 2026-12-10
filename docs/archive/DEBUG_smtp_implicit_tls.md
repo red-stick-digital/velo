@@ -9,7 +9,7 @@ SMTP TLS bug fix (approved, top tier, send path). In src-tauri/src/smtp/client.r
 
 Also (Marshall, 2026-12-09): record in docs/BACKLOG.md, in this same change, that PR 1's quoted IMAP password was proven in the app.
 ## Status
-in review (draft PR 6)
+done
 ## Model
 Top tier: "touches the send path" (AGENTS.md, Model tiers). Session runs on Opus 5.5.
 ## Scope
@@ -24,7 +24,7 @@ Out: the `"starttls"` and plain arms, IMAP, the TypeScript send path, PR 1's bra
 - [x] Docs, then a draft pull request (PR 6).
 ## Acceptance
 - [x] `cargo test` in `src-tauri`: the new test fails before the fix and passes after
-- [ ] Done gate (`docs/STARTER.md`, section 5) green: not fully; `npm run test` has 1 failure that predates this branch (Progress)
+- [x] Done gate (`docs/STARTER.md`, section 5): green except one `npm run test` failure that predates this branch and fails on `main` too (Progress); merged with it by Marshall's word
 - [x] Docs match the code: `docs/BACKLOG.md` Bugs and In review, `docs/REF_email_providers.md` IMAP and SMTP, `docs/STARTER.md` section 8 step 2
 - [x] What only the desktop app can prove: a send over SMTP port 3465 SSL/TLS with "Accept self-signed certificates" ticked reaches the recipient
 ## Stop point
@@ -55,3 +55,4 @@ Draft pull request open on GitHub, assigned to Marshall. No merge.
 - Docs: `docs/BACKLOG.md` (In review, PR 1 quoted password proven; Bugs, SMTP line), `docs/REF_email_providers.md` (IMAP and SMTP, `accept_invalid_certs` bullet), `docs/STARTER.md` (section 8, step 2).
 - Draft PR 6 opened on red-stick-digital/velo, assigned to and review requested from marshall-naquin-rsd. Stop point reached.
 - PR 1 merged into `main` (13dbde1, Marshall's word, 2026-12-09); PR 6 then showed CONFLICTING. Merged `main` into this branch; the only conflict was the test module of `src-tauri/src/smtp/client.rs`, resolved by keeping PR 1's Bcc tests and this branch's TLS tests. `cargo test`: `17 passed; 0 failed` (smtp: 12 passed). `cargo clippy`: the same 3 warnings in `src/imap/client.rs`. `npx tsc --noEmit` exit 0; `npm run build` exit 0; `npm run test`: `1 failed | 1563 passed (1564)`, the same `icalHelper.test.ts` failure as before.
+- PR 6 merged by Marshall's word on 2026-12-09 (merge commit `5a19206`). Task file moved to `docs/archive/`.

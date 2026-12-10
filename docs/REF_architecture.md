@@ -25,7 +25,7 @@ The full list is the `tauri::generate_handler!` call in `src-tauri/src/lib.rs`. 
 | IMAP (17) | `imap_test_connection`, `imap_list_folders`, `imap_fetch_messages`, `imap_fetch_new_uids`, `imap_search_all_uids`, `imap_fetch_message_body`, `imap_fetch_raw_message`, `imap_set_flags`, `imap_move_messages`, `imap_delete_messages`, `imap_get_folder_status`, `imap_fetch_attachment`, `imap_append_message`, `imap_search_folder`, `imap_sync_folder`, `imap_raw_fetch_diagnostic`, `imap_delta_check` | `commands.rs`, `imap/client.rs` |
 | SMTP (2) | `smtp_send_email`, `smtp_test_connection` | `commands.rs`, `smtp/client.rs` |
 
-Draft PR 1 adds `src-tauri/src/db.rs` (a SQLite pool set up in Rust) and changes `lib.rs`; this REF is updated when it merges.
+`src-tauri/src/db.rs` sets up the SQLite pool in Rust: `setup()` in `lib.rs` calls `db::install_single_connection_pool()` first, before the log plugin and before the frontend opens the database (`docs/REF_database.md`, Connection).
 
 ## Windows
 
