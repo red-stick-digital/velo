@@ -46,3 +46,4 @@ After the draft pull request is open, report and wait for Marshall's review.
 - Ran `TZ=<zone> npx vitest run src/services/calendar/icalHelper.test.ts` for America/Chicago, UTC, Asia/Tokyo, Pacific/Honolulu, Pacific/Kiritimati: `Tests 30 passed (30)` in each.
 - Edited `docs/STARTER.md` section 9: the "One test fails west of UTC" trap is replaced by "An all-day date is local midnight". Edited `docs/BACKLOG.md`: the Bugs line is removed and an In review line added.
 - Done gate on this Mac (America/Chicago): `npx tsc --noEmit` clean; `npx vitest run` `Test Files 135 passed (135)`, `Tests 1582 passed (1582)`; `npm run build` `built in 3.27s` (only the existing chunk-size warning). No change under `src-tauri/`, so `cargo test` and `cargo clippy` were not run.
+- Pushed `fix/allday-event-test-timezone` to GitHub (red-stick-digital/velo) and opened draft PR #10, assigned to and review requested from `marshall-naquin-rsd`. Stop point reached.
