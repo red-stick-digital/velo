@@ -25,11 +25,13 @@ Linux build libraries, as `release.yml` installs them: `libwebkit2gtk-4.1-dev`, 
 
 ## Auto-update
 
-- `tauri-plugin-updater`, configured in `plugins.updater` of `src-tauri/tauri.conf.json`: one endpoint, `https://github.com/avihaymenahem/velo/releases/latest/download/latest.json`, and upstream's minisign public key in `pubkey`.
-- `src/services/updateManager.ts` checks at startup and every four hours, and installing an update downloads it, installs it, and relaunches the app (`relaunch` from `tauri-plugin-process`).
-- So a build of this fork, unchanged, would look for upstream's releases and accept upstream's signed builds. Before a fork build goes to anyone, the endpoint and public key must point at this fork with a key pair Marshall holds (`docs/BACKLOG.md`).
+Off in this fork since PR #4 (2026-12-10), until the fork has its own releases.
 
-**Pending in draft PR 4**: updates off by default. `UPDATES_ENABLED = false` in `updateManager.ts` (no background or manual check; `installUpdate` throws), `plugins.updater.endpoints` set to `[]` with upstream's public key left unused, and Settings, About, Updates says updates are turned off in this build. The plugin stays registered in `lib.rs`. To turn updates back on: a new key pair, this fork's public key and `latest.json` URL in `tauri.conf.json`, then `UPDATES_ENABLED = true`. This section is rewritten when PR 4 merges.
+- `UPDATES_ENABLED = false` in `src/services/updateManager.ts`: `startUpdateChecker()` starts no background check, `checkForUpdateNow()` returns `null` without calling the plugin, and `installUpdate()` throws. With it on, the checker runs at startup and every four hours, and an install downloads, installs, and relaunches the app (`relaunch` from `tauri-plugin-process`).
+- `plugins.updater` in `src-tauri/tauri.conf.json`: `endpoints` is `[]`; `pubkey` still holds upstream's minisign public key, unused while there is no endpoint.
+- Settings, About, Updates says automatic updates are turned off in this build and shows no check button (`src/components/settings/SettingsPage.tsx`).
+- The plugin stays registered in `run()` in `src-tauri/src/lib.rs`.
+- To turn updates back on: a new signing key pair held by Marshall, its public key in `pubkey` and this fork's `latest.json` URL in `endpoints`, then `UPDATES_ENABLED = true` (`docs/BACKLOG.md`).
 
 ## What a fork release would do today
 
