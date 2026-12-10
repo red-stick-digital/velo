@@ -4,12 +4,11 @@ Open work, most important first. One line each; details go in a task file when t
 
 ## In review
 
-- Draft PR 3, branch `claude/project-thread-10wq9f`: one intake funnel for new mail, so filters and notifications also run from IMAP sync. Tested in the app on 2026-12-09 with draft PR 7 merged in locally: a filter's Archive applied to a matching IMAP message and not to a control; notifications not checked in the app (the dev build cannot be allowed notifications). Result in a comment on the PR.
-- Draft PR 7, branch `fix/imap-uid-search`: new IMAP mail is searched by UID (`UID SEARCH UID n:*`), not by sequence number. Against the local test server no new mail arrived after the first sync without it. Proven in the app on 2026-12-09.
+- Draft PR 3, branch `claude/project-thread-10wq9f`: one intake funnel for new mail, so filters and notifications also run from IMAP sync. Tested in the app on 2026-12-09 with PR #7 (merged since) added locally, as this branch does not have it yet: a filter's Archive applied to a matching IMAP message and not to a control; notifications not checked in the app (the dev build cannot be allowed notifications). Result in a comment on the PR.
 
 ## Bugs
 
-- SMTP over SSL/TLS with "Accept self-signed certificates" never connects: the `"tls"` branch of `build_transport()` in `src-tauri/src/smtp/client.rs` sets `Tls::Required` (STARTTLS) where implicit TLS needs `Tls::Wrapper`. On `main` since upstream commit `a5f7cec` (#148). Found testing PR 1 on 2026-12-09. Fix planned on its own branch, after PR 1 testing (Marshall, 2026-12-09).
+- The all-day event test in `src/services/calendar/icalHelper.test.ts` fails west of UTC (`docs/STARTER.md`, section 9). Not yet decided whether the code or the test is wrong.
 
 ## Before any fork build goes to anyone
 

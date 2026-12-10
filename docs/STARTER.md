@@ -124,7 +124,7 @@ No real mailbox is needed to test IMAP and SMTP in the app. GreenMail (`greenmai
      greenmail/standalone:latest
    ```
    This replaces the image's own `GREENMAIL_OPTS` (`docker image inspect` shows it): the keystore options are the image's defaults, and leaving out its `-Dgreenmail.auth.disabled` makes a wrong password fail. `greenmail.users.login=email` makes the full address the login.
-2. In Velo, add an IMAP / SMTP account: server `127.0.0.1`; IMAP port 3993, SSL/TLS, "Accept self-signed certificates" ticked; SMTP port 3025, STARTTLS. SMTP on 3465 with SSL/TLS fails until the bug in `docs/BACKLOG.md`, Bugs, is fixed.
+2. In Velo, add an IMAP / SMTP account: server `127.0.0.1`; IMAP port 3993, SSL/TLS, "Accept self-signed certificates" ticked; SMTP port 3025, STARTTLS, or port 3465, SSL/TLS.
 3. Read what arrived, with every header, from the command line: `curl -k --user '<address>:<pw>' 'imaps://127.0.0.1:3993/INBOX;UID=<n>'`. Send from a test user with `curl --ssl-reqd -k --url smtp://127.0.0.1:3025 --user '<address>:<pw>' --mail-from <address> --mail-rcpt <address> -T <file>`.
 4. `docker rm -f velo-testmail` removes the server and its mail. The account stays in the dev database (`docs/REF_database.md`, Connection) until it is removed in Settings, Accounts.
 
