@@ -31,6 +31,7 @@ import {
   type ThreadGroup,
 } from "../threading/threadBuilder";
 import { getPendingOpsForResource } from "../db/pendingOperations";
+import { runIntake } from "../intake/intake";
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -1080,6 +1081,13 @@ export async function imapDeltaSync(accountId: string, daysBack = 365): Promise<
 
   // Update sync state timestamp
   await updateAccountSyncState(accountId, `imap-synced-${Date.now()}`);
+
+  // New unread inbox messages go through the intake funnel
+  try {
+    await runIntake(accountId, storedMessages);
+  } catch (err) {
+    console.error(`Intake failed for account ${accountId}:`, err);
+  }
 
   return { messages: storedMessages };
 }

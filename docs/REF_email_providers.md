@@ -7,6 +7,7 @@ How Velo talks to mail servers. Read in the code on `main` at `ec47a7a` on 2026-
 - `EmailProvider` in `src/services/email/types.ts`: folders (list, create, delete, rename), initial and delta sync, fetch a message or its raw source, archive, trash, permanent delete, flags, labels, move, send, drafts, `testConnection()`, `getProfile()`.
 - `getEmailProvider(accountId)` in `src/services/email/providerFactory.ts` returns an `ImapSmtpProvider` when `account.provider` is `imap`, and otherwise a `GmailApiProvider`. Providers are cached per account; `removeProvider()`, `invalidateProviderConfig()` and `clearAllProviders()` reset the cache.
 - `caldav` is a third `AccountProvider` value, for calendar-only accounts (`src/services/calendar/providerFactory.ts`); it never reaches the email factory's IMAP branch.
+- New mail from either provider goes through one funnel, `runIntake()` in `src/services/intake/intake.ts`, called once per cycle by Gmail `deltaSync()` and by `imapDeltaSync()`. It takes only incoming messages (unread and in INBOX, `isIncoming()`) and runs, in order: mute (archive the thread), filters (`applyFiltersToMessages()` in `src/services/filters/filterEngine.ts`, which acts through `emailActions.ts`), category with auto-archive and held delivery, smart labels, notify, then AI categorization. Notify skips a thread that a filter archived, trashed or marked read, or that was auto-archived or held. Gmail `initialSync()` only categorizes, through `categorizeThread()`. On `main` since PR #3.
 
 ## Gmail (`src/services/gmail/`, `src/services/email/gmailProvider.ts`)
 
@@ -14,7 +15,6 @@ How Velo talks to mail servers. Read in the code on `main` at `ec47a7a` on 2026-
 - Scopes (`SCOPES` in `auth.ts`): `gmail.readonly`, `gmail.modify`, `gmail.send`, `gmail.labels`, `userinfo.email`, `userinfo.profile`.
 - `GmailClient` (`client.ts`) refreshes the token when it has under 5 minutes left and retries once on 401; `tokenManager.ts` keeps one client per account.
 - `initialSync()` (`sync.ts`) fetches threads from the last `sync_period_days` days (default 365). `deltaSync()` reads the Gmail History API from the stored history id; when Gmail reports the id expired, it throws `HISTORY_EXPIRED` and `syncManager.ts` runs a full initial sync instead.
-- Filters (`src/services/filters/filterEngine.ts`) are applied to new messages during Gmail delta sync. They are not called from the IMAP sync on 2026-12-09.
 - Send: `buildRawEmail()` (`src/utils/emailBuilder.ts`) builds the MIME message, base64url-encoded, and `sendMessage()` posts it to `/messages/send`.
 - Send-as aliases come from the Gmail settings API at startup (`sendAs.ts`); `FromSelector` shows them in the composer.
 - SPF, DKIM and DMARC results are parsed from `Authentication-Results` (`authParser.ts`) and stored in `messages.auth_results`.

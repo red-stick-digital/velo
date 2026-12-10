@@ -4,7 +4,7 @@ Open work, most important first. One line each; details go in a task file when t
 
 ## In review
 
-- Draft PR 3, branch `claude/project-thread-10wq9f`: one intake funnel for new mail, so filters and notifications also run from IMAP sync. Tested in the app on 2026-12-09 with PR #7 (merged since) added locally, as this branch does not have it yet: a filter's Archive applied to a matching IMAP message and not to a control; notifications not checked in the app (the dev build cannot be allowed notifications). Result in a comment on the PR.
+- None open besides PR 4 (below).
 
 ## Bugs
 
@@ -20,6 +20,7 @@ Open work, most important first. One line each; details go in a task file when t
 
 Order not yet set by Marshall.
 
+- Mail funnel, phases 2 to 5 (app-side tags, rules rewrite, one inbox across accounts, one-way sync after intake): `docs/UPGRADE_mail_funnel.md`. Phase 1 is on `main` (PR #3). Notifications from IMAP sync were not checked in the app (the dev build cannot be allowed notifications).
 - iOS app: start from `docs/REF_mobile_readiness.md`, Open facts.
 - AI upgrades: current model lists, and OpenRouter or a custom base URL (upstream #265, #209).
 - Outlook and Microsoft 365 work accounts (upstream #257). Today's Microsoft OAuth uses the `consumers` tenant only (`docs/REF_email_providers.md`).
