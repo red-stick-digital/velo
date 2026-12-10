@@ -165,7 +165,7 @@ Nine Zustand stores manage UI state:
 
 ## Database
 
-SQLite via the Tauri SQL plugin. 23 migrations; 34 app tables plus `_migrations` and the `messages_fts` index. The table list and notes are in `docs/REF_database.md`; columns are in `src/services/db/migrations.ts`.
+SQLite via the Tauri SQL plugin. 24 migrations; 34 app tables plus `_migrations` and the `messages_fts` index. The table list and notes are in `docs/REF_database.md`; columns are in `src/services/db/migrations.ts`.
 
 ## Startup Sequence
 

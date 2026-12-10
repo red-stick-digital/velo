@@ -6,16 +6,15 @@ The local SQLite database: connection, migrations, tables, and the helpers every
 
 - `tauri-plugin-sql` with the `sqlite` feature, preloaded as `sqlite:velo.db` (`plugins.sql.preload` in `src-tauri/tauri.conf.json`, an array).
 - Where the file lives on disk: on macOS, `~/Library/Application Support/com.velomail.app/velo.db`, seen on disk with a dev build (`npm run tauri dev`) on 2026-12-09. Windows and Linux: unverified. Every branch run with `npm run tauri dev` shares this one file. An installed build with the same app id most likely uses it too (unverified).
-- `getDb()` in `src/services/db/connection.ts` caches one `Database` handle from `Database.load("sqlite:velo.db")`. Every query goes through it, from TypeScript in the webview.
+- `src-tauri/src/db.rs` replaces the plugin's preloaded pool at startup with a pool of exactly one connection, in WAL mode, with a 30 s busy timeout and foreign keys on. With the plugin's default pool of several connections, a `BEGIN` and its `COMMIT` could land on different ones, and SQLite answered "database is locked" (upstream #240). On 2026-12-09, before this change, a dev run held the write lock from about 25 s after launch and every later write waited 5 s.
+- `getDb()` in `src/services/db/connection.ts` caches one `Database` handle from `Database.get("sqlite:velo.db")`, the pool the Rust side opened. `Database.load()` would open a new default pool over it. Every query goes through it, from TypeScript in the webview.
 - `withTransaction(fn)` in the same file queues transactions one behind another with a promise chain, then runs `BEGIN TRANSACTION`, `fn`, `COMMIT`, with `ROLLBACK` on error. Reads outside it are not queued.
 - Other helpers there: `buildDynamicUpdate()`, `selectFirstBy()`, `existsBy()`, `boolToInt()` (SQLite stores booleans as 0 and 1).
 - Parameters are `$1`, `$2`, and so on.
 
-**Pending in draft PR 1**: the plugin's default pool can hold several connections, so a `BEGIN` and its `COMMIT` can land on different ones and SQLite answers "database is locked" (upstream issue #240, per the PR). PR 1 adds `src-tauri/src/db.rs`, which replaces the preloaded pool with one connection in WAL mode with a 30 s busy timeout, and changes `getDb()` to `Database.get()`. Until it merges, the description above is what runs.
-
 ## Migrations
 
-- One array, `MIGRATIONS`, in `src/services/db/migrations.ts`: versions 1 to 23 on 2026-12-09, each with a `version`, `description` and `sql`.
+- One array, `MIGRATIONS`, in `src/services/db/migrations.ts`: versions 1 to 24 on 2026-12-09, each with a `version`, `description` and `sql`.
 - `runMigrations()` runs first at startup (`src/App.tsx`). It creates `_migrations (version, description, applied_at)`, skips versions already recorded, and runs each new one inside `BEGIN` and `COMMIT`, recording it in `_migrations`.
 - `splitStatements()` splits a migration on semicolons but keeps a `BEGIN ... END` block (a trigger body) whole. Its tests are `src/services/db/migrations.test.ts`.
 - An `ALTER TABLE ... ADD COLUMN` that fails with "duplicate column" is logged and skipped, so a half-applied migration can run again.
@@ -28,7 +27,7 @@ The local SQLite database: connection, migrations, tables, and the helpers every
 
 Notes that change how code is written:
 
-- **`accounts`** holds every account. `provider` is `gmail_api`, `imap` or `caldav` (`AccountProvider` in `src/services/email/types.ts`). IMAP and SMTP host, port and security, `auth_method`, `imap_username`, `oauth_provider`, `oauth_client_id`, `accept_invalid_certs` (migration 23) and the credential columns are here. Credential columns are encrypted (`docs/REF_security.md`).
+- **`accounts`** holds every account. `provider` is `gmail_api`, `imap` or `caldav` (`AccountProvider` in `src/services/email/types.ts`). IMAP and SMTP host, port and security, `auth_method`, `imap_username`, `oauth_provider`, `oauth_client_id`, `accept_invalid_certs` (migration 23), `smtp_password` (migration 24, used for SMTP when set) and the credential columns are here. Credential columns are encrypted (`docs/REF_security.md`).
 - **`messages_fts`** is an FTS5 table with the `trigram` tokenizer over subject, sender name and address, body text and snippet (migration 2), kept in step by triggers.
 - **`settings`** is a key and value store. Migration 1 seeds defaults such as `sync_period_days` = `365`. Secret values go through `setSecureSetting()` and `getSecureSetting()` in `src/services/db/settings.ts`.
 - **`pending_operations`** is the offline queue (`docs/REF_email_providers.md`, Offline queue).
