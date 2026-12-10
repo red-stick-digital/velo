@@ -60,6 +60,7 @@ import type { SidebarNavItem } from "@/stores/uiStore";
 import { Button } from "@/components/ui/Button";
 import { TextField } from "@/components/ui/TextField";
 import appIcon from "@/assets/icon.png";
+import { UPDATES_ENABLED } from "@/services/updateManager";
 
 type SettingsTab = "general" | "notifications" | "composing" | "mail-rules" | "people" | "accounts" | "shortcuts" | "ai" | "about";
 
@@ -1661,43 +1662,52 @@ function DeveloperTab() {
       </Section>
 
       <Section title="Updates">
-        <div className="flex items-center justify-between">
+        {!UPDATES_ENABLED ? (
           <div>
             <span className="text-sm text-text-secondary">Software updates</span>
-            {updateVersion && (
-              <p className="text-xs text-accent mt-0.5">
-                v{updateVersion} available
-              </p>
-            )}
-            {updateCheckDone && !updateVersion && (
-              <p className="text-xs text-success mt-0.5">Up to date</p>
-            )}
+            <p className="text-xs text-text-tertiary mt-0.5">
+              Automatic updates are turned off in this build.
+            </p>
           </div>
-          <div className="flex items-center gap-2">
-            {updateVersion ? (
-              <Button
-                variant="primary"
-                size="md"
-                icon={<Download size={14} />}
-                onClick={handleInstallUpdate}
-                disabled={installingUpdate}
-              >
-                {installingUpdate ? "Updating..." : "Update & Restart"}
-              </Button>
-            ) : (
-              <Button
-                variant="secondary"
-                size="md"
-                icon={<RefreshCw size={14} className={checkingForUpdate ? "animate-spin" : ""} />}
-                onClick={handleCheckForUpdate}
-                disabled={checkingForUpdate}
-                className="bg-bg-tertiary text-text-primary border border-border-primary"
-              >
-                {checkingForUpdate ? "Checking..." : "Check for Updates"}
-              </Button>
-            )}
+        ) : (
+          <div className="flex items-center justify-between">
+            <div>
+              <span className="text-sm text-text-secondary">Software updates</span>
+              {updateVersion && (
+                <p className="text-xs text-accent mt-0.5">
+                  v{updateVersion} available
+                </p>
+              )}
+              {updateCheckDone && !updateVersion && (
+                <p className="text-xs text-success mt-0.5">Up to date</p>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              {updateVersion ? (
+                <Button
+                  variant="primary"
+                  size="md"
+                  icon={<Download size={14} />}
+                  onClick={handleInstallUpdate}
+                  disabled={installingUpdate}
+                >
+                  {installingUpdate ? "Updating..." : "Update & Restart"}
+                </Button>
+              ) : (
+                <Button
+                  variant="secondary"
+                  size="md"
+                  icon={<RefreshCw size={14} className={checkingForUpdate ? "animate-spin" : ""} />}
+                  onClick={handleCheckForUpdate}
+                  disabled={checkingForUpdate}
+                  className="bg-bg-tertiary text-text-primary border border-border-primary"
+                >
+                  {checkingForUpdate ? "Checking..." : "Check for Updates"}
+                </Button>
+              )}
+            </div>
           </div>
-        </div>
+        )}
       </Section>
 
       <Section title="Developer Tools">

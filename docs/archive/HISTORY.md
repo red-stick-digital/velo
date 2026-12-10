@@ -2,6 +2,13 @@
 
 Finished work, newest first: date, what changed, the pull request, and the task file. An entry is added when Marshall accepts the result (`AGENTS.md`, When Marshall has accepted the result). Searched when needed, not read before a task.
 
+## 2026-12-10: Auto-updater turned off
+
+- What changed: a fork build pointed its updater at upstream's releases with upstream's public key, so it would have offered to replace itself with upstream's build. `UPDATES_ENABLED = false` in `src/services/updateManager.ts` stops every check and install, `plugins.updater.endpoints` in `src-tauri/tauri.conf.json` is empty, and Settings, About, Updates says updates are turned off. Tests cover both the off and the on path.
+- Proven in the desktop app: Settings, About, Updates showed that updates are turned off, with no button, and no update-checker lines appeared in the log.
+- Pull request: #4, merged on Marshall's word on 2026-12-10.
+- Task file: none.
+
 ## 2026-12-10: One intake funnel for new mail (phase 1)
 
 - What changed: the steps for new mail (mute, filters, category with auto-archive and held delivery, smart labels, notify, AI categorization) moved out of Gmail sync into `runIntake()` in `src/services/intake/intake.ts`, which IMAP delta sync now also calls, so filters and notifications run on IMAP accounts. Notify runs last and skips mail a filter or category took out of the inbox. Filters act through `emailActions.ts` with the matched message ids. Phases 2 to 5 are planned in the same task file, not built.

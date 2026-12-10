@@ -4,7 +4,7 @@ Open work, most important first. One line each; details go in a task file when t
 
 ## In review
 
-- None open besides PR 4 (below).
+- None open.
 
 ## Bugs
 
@@ -12,7 +12,7 @@ Open work, most important first. One line each; details go in a task file when t
 
 ## Before any fork build goes to anyone
 
-- Draft PR 4 turns the auto-updater off until the fork has its own releases. Later, to turn it back on: a new signing key pair held by Marshall, its public key and this fork's `latest.json` in `src-tauri/tauri.conf.json`, then `UPDATES_ENABLED = true` in `src/services/updateManager.ts` (`docs/REF_build_and_release.md`, Auto-update). NEEDS DECISION on when.
+- The auto-updater is off since PR #4, until the fork has its own releases. To turn it back on: a new signing key pair held by Marshall, its public key and this fork's `latest.json` in `src-tauri/tauri.conf.json`, then `UPDATES_ENABLED = true` in `src/services/updateManager.ts` (`docs/REF_build_and_release.md`, Auto-update). NEEDS DECISION on when.
 - Release workflows: Actions stays off and the workflows are unchanged (Marshall, 2026-12-09). Before Actions is turned on, release-please, the build, Flatpak, and the Homebrew job that writes to upstream's tap need changing (`docs/REF_build_and_release.md`, What a fork release would do today).
 - A pull request check that runs the type check, the tests and the build, since none runs today. NEEDS DECISION.
 

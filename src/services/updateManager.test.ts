@@ -17,7 +17,10 @@ import {
   installUpdate,
   getAvailableUpdate,
   setUpdateCallback,
+  startUpdateChecker,
+  UPDATES_ENABLED,
   _resetForTesting,
+  _setUpdatesEnabledForTesting,
 } from "./updateManager";
 
 beforeEach(() => {
@@ -26,7 +29,40 @@ beforeEach(() => {
   mockRelaunch.mockReset();
 });
 
-describe("updateManager", () => {
+describe("updateManager when updates are turned off (fork default)", () => {
+  it("ships with updates turned off", () => {
+    expect(UPDATES_ENABLED).toBe(false);
+  });
+
+  it("checkForUpdateNow never calls the update feed", async () => {
+    mockCheck.mockResolvedValue({
+      version: "9.9.9",
+      body: null,
+      downloadAndInstall: vi.fn(),
+    });
+    const result = await checkForUpdateNow();
+    expect(result).toBeNull();
+    expect(mockCheck).not.toHaveBeenCalled();
+    expect(getAvailableUpdate()).toBeNull();
+  });
+
+  it("startUpdateChecker does not check in the background", async () => {
+    startUpdateChecker();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(mockCheck).not.toHaveBeenCalled();
+  });
+
+  it("installUpdate refuses to run", async () => {
+    await expect(installUpdate()).rejects.toThrow("Updates are turned off in this build");
+    expect(mockRelaunch).not.toHaveBeenCalled();
+  });
+});
+
+describe("updateManager when updates are turned on", () => {
+  beforeEach(() => {
+    _setUpdatesEnabledForTesting(true);
+  });
+
   it("returns null when no update is available", async () => {
     mockCheck.mockResolvedValue(null);
     const result = await checkForUpdateNow();
