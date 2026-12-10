@@ -1,0 +1,46 @@
+# DEBUG: IMAP archive shows archived while the server keeps the mail
+## Ask
+Archiving on an IMAP account whose server has no Archive folder: Velo showed the mail archived on the local test server, and the server move most likely failed. Unverified; prove it on the server before fixing anything. This touches moving mail on the server, so treat it as top tier.
+## Status
+in progress
+## Model
+Top tier, rows "is a bug with no known cause" and Marshall's instruction (moving mail on the server); this session runs on Opus 5.5.
+## Scope
+In: proving what the server holds after an archive, and why; then the fix Marshall picks.
+Out: any fix before Marshall picks one; Gmail behaviour.
+## Plan
+- [x] Symptom: on 2026-12-09 Velo showed alice's mail archived; server state not checked.
+- [x] Read the archive path: UI, `emailActions.ts`, `ImapSmtpProvider.archive()`, Rust `move_messages()`.
+- [x] Check alice's mailbox on GreenMail by hand, and her local state in the dev database.
+- [x] Replay Velo's move commands to a missing `Archive` by hand.
+- [x] Prove the UI archive path in the app (Marshall archives one thread, then check the server).
+- [ ] NEEDS DECISION: the fix (put to Marshall as options).
+## Acceptance
+- [ ] To be set once Marshall picks the fix.
+- [ ] Docs match the code: `docs/REF_email_providers.md` (IMAP and SMTP; Offline queue) once fixed.
+- [ ] What only the desktop app can prove: archive from the toolbar and by filter on alice, then the server shows the mail out of INBOX (or Velo shows it still in the inbox with an error, per the chosen fix).
+## Stop point
+Report the findings before any code change.
+## Reference notes
+<!-- one line per doc section used: file, heading, what it requires -->
+- `docs/STARTER.md`, 2 Rules: every email change goes through `src/services/emailActions.ts`, which updates the UI and local database first, then the provider.
+- `docs/REF_email_providers.md`, Offline queue: an error `classifyError()` marks retryable is queued in `pending_operations`; others are not.
+- `docs/REF_email_providers.md`, IMAP and SMTP: Velo's IMAP message id is `imap-{accountId}-{folder}-{uid}`.
+## Progress
+- File created. Docs read: `AGENTS.md`; `docs/STARTER.md`; `docs/BACKLOG.md`; `docs/REF_email_providers.md`; `docs/REF_architecture.md`; `docs/REF_database.md`; `docs/GUARDRAILS.md` (all, this session).
+- Branch `debug/imap-archive-no-folder` made from `main` at `3bf6df5`.
+- Read `ImapSmtpProvider.archive()` (`src/services/email/imapSmtpProvider.ts` line 268): target is `findSpecialFolder(accountId, "\\Archive")`, else the literal `"Archive"`; it moves only the UIDs it gets from `groupByFolder(messageIds)`. `trash()` (`"Trash"`) and `spam()` (`"Junk"`) follow the same pattern.
+- Read `move_messages()` (`src-tauri/src/imap/client.rs` line 453): `UID MOVE`, and on any failure `UID COPY` then `+FLAGS (\Deleted)` and `EXPUNGE`; returns the COPY error if COPY fails. `imap_move_messages` (`commands.rs` line 148) does not log.
+- Read `executeEmailAction()` (`src/services/emailActions.ts` line 303): local UI and database change first; on a provider error that `classifyError()` (`src/utils/networkErrors.ts`) does not match as network, auth, quota or 5xx, it calls `revertOptimisticUpdate()`, which undoes only read and star ("The next sync will fix it" for archive, trash, spam, move). The local database change is never undone.
+- GreenMail, alice, by hand: `LIST "" "*"` gives only `INBOX`. INBOX holds UIDs 1 to 7, none flagged `\Deleted`.
+- Dev database, alice: UIDs 4 ("PR3 intake match 2"), 6 and 7 (my bug 4 test mails from bob) have no `INBOX` label, so Velo shows them archived. `pending_operations` is empty. Her one filter, "Bob Filter", is `{"from":"bob@example.com"}` with `{"archive":true}`. So the filter archived these three locally (`filterEngine.ts` line 160 calls `archiveThread()` with the message ids), and the server still has all three in INBOX. UID 4 has stayed archived locally since 2026-12-10 03:47 across later syncs, so sync does not repair it.
+- Replayed by hand as alice: `CAPABILITY` lists `MOVE` and `UIDPLUS`. `UID MOVE 7 Archive` gave `NO [TRYCREATE] UID failed. No such folder : Archive`; `UID COPY 7 Archive` gave the same. UID 7 stayed in INBOX with no flags. Proven for the filter path: the server move fails, the error is not retryable (nothing queued), and Velo keeps the mail archived locally.
+- Second cause, from reading the code: the toolbar, context menu, keyboard shortcuts, quick steps and notification actions call `archiveThread(accountId, threadId, [])` with no message ids (`ActionBar.tsx` line 70, `ContextMenuPortal.tsx` line 300, `useKeyboardShortcuts.ts` lines 306 to 444, `quickSteps/executor.ts` line 23, `notificationManager.ts` line 89). `groupByFolder([])` is empty, so `ImapSmtpProvider.archive()` makes no server call and returns success. 44 calls across 9 files pass `[]` to an `emailActions.ts` wrapper (archive, trash, read, star, move and others); `markRead`, `star`, `trash`, `spam`, `permanentDelete` and `moveToFolder` in the IMAP provider all use `groupByFolder()` too. Not yet proven in the app.
+- `docker logs -t velo-testmail`: GreenMail logs a `FolderException: No such folder : Archive` stack trace for each failed command. Pairs (MOVE, then COPY) at 2026-12-10 03:47:57, 20:20:46 and 20:24:20 UTC match the filter archiving UIDs 4, 6 and 7 (the sync log times for those UIDs). The pair at 20:32:15 is my hand replay. No `Archive` error at all on 2026-12-09, the day the toolbar archive was seen in the app: consistent with the toolbar path making no server call (the exact time of that archive is not recorded).
+- The same log has `No such folder : Drafts` (2026-12-09 19:37, three times) and `No such folder : Sent` (19:37 and 23:00). SUGGESTION: saving drafts and appending sent mail on a server without those folders likely fail the same way (not checked).
+- Started `npm run tauri dev` on this branch (code as `main`). Marshall archived "PR3 filter control" (alice, UID 3) with the toolbar Archive button at about 20:36 UTC; Velo took it out of the inbox.
+- Checked at 20:37:10 UTC: GreenMail's log has no new error after my 20:32 hand replay; alice's server INBOX still has 7 messages and `UID FETCH 3 (UID FLAGS)` gives `FLAGS () UID 3`; the dev database shows the thread with only `UNREAD` (no `INBOX`); `pending_operations` count is 0. Proven: the toolbar archive made no server call at all, reported success, and left Velo and the server out of step.
+- Conclusion: two causes. (1) UI actions pass `[]` as message ids, so the IMAP provider does nothing on the server for archive (proven) and, by the same code, for trash, read, star, spam, move and permanent delete (read, not run). (2) With ids (the filter path), a move to a folder the server lacks fails with `NO [TRYCREATE]`, is treated as permanent, and the local archive is never undone (proven).
+- Note for the fix: fixing (1) makes trash and permanent delete reach the server for the first time on IMAP, which is "deleting mail" (always top tier; never provisional).
+- Stopped the dev app.
+- NEEDS DECISION: how to fix each cause, and how to split them into pull requests. Put to Marshall as options.
