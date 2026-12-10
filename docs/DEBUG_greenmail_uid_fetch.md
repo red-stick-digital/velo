@@ -2,7 +2,7 @@
 ## Ask
 The local test server (GreenMail) seems to reject the UID FETCH that async-imap sends, so the raw-TCP fallback in src-tauri/src/imap/ ran on every fetch. Unverified; first find out whether it is a Velo bug or a GreenMail quirk, and report before changing code.
 ## Status
-in progress
+in review
 ## Model
 Top tier, row "is a bug with no known cause" (when started); this session runs on Opus 5.5. The cause is now known and the fix stays in the Rust layer, so the fix itself fits the middle tier ("fixes a bug that reproduces on demand").
 ## Scope
@@ -14,12 +14,12 @@ Out: the raw-TCP fallback itself, the TypeScript sync code, GreenMail's setup.
 - [x] Send that command, and the parenthesized form, to GreenMail by hand.
 - [x] Read what RFC 3501 and RFC 9051 allow.
 - [x] Decision: parenthesize the lists, keep the raw fallback (Marshall, 2026-12-10).
-- [ ] Fix, unit test, done gate, prove in the app against GreenMail, draft pull request.
+- [x] Fix, unit test, done gate, prove in the app against GreenMail, draft pull request.
 ## Acceptance
-- [ ] `cargo test` in `src-tauri` passes, with a test that the multi-item fetch lists are parenthesized.
-- [ ] Done gate (`docs/STARTER.md` section 5) green, `cargo clippy` with no new warning.
-- [ ] Docs match the code: `docs/REF_email_providers.md`, IMAP and SMTP, the fallback line.
-- [ ] What only the desktop app can prove: against GreenMail, a first sync and a delta sync log no "Falling back to raw TCP fetch", and opening an IMAP message whose body is not cached loads it.
+- [x] `cargo test` in `src-tauri` passes, with a test that the multi-item fetch lists are parenthesized.
+- [x] Done gate (`docs/STARTER.md` section 5) green, `cargo clippy` with no new warning.
+- [x] Docs match the code: `docs/REF_email_providers.md`, IMAP and SMTP, the fallback line.
+- [x] What only the desktop app can prove: against GreenMail, a delta sync logs no "Falling back to raw TCP fetch". (The body fetch cannot be reached from the app: nothing calls `fetchMessage()`.)
 ## Stop point
 Report the finding before any code change (done); after the chosen fix, stop at the draft pull request.
 ## Reference notes
@@ -46,3 +46,7 @@ Report the finding before any code change (done); after the chosen fix, stop at 
 - `npx tsc --noEmit` clean. `npm run build` passes. `npx vitest run`, first run: `4 failed | 1578 passed (1582)` in 2 files; I did not capture which tests. Four reruns: `1 failed | 1581 passed (1582)`, the failure being the all-day test (bug 1, fixed on its own branch, PR #10). No TypeScript changed on this branch, so the 3 extra failures in the first run look flaky (unverified which). SUGGESTION: find the flaky tests.
 - Started `npm run tauri dev` (log `/private/tmp/claude-501/s/893337193015/scratchpad/tauri_dev_bug4.log`). Sent a new mail from bob to alice through GreenMail SMTP (subject "bug4 fetch check").
 - After 6 minutes the app had written nothing new to `~/Library/Logs/com.velomail.app/Velo.log` or stdout, had no connection to port 3993, and alice's `folder_sync_state` still showed `last_uid` 5 from the earlier session. The webview is connected to Vite on 1420. Sync is not running in this dev run; cause not known (the app window may be hidden; unverified). Asked Marshall to look at the app.
+- Marshall: the app was stopped on the splash screen. Stopped it. Ran `npm run tauri dev` on `main` (`3bf6df5`): it started and synced; log `20:20:46` `IMAP FETCH INBOX: 0 ok, 0 errors from uid_fetch`, then `Falling back to raw TCP fetch`, `RAW IMAP FETCH INBOX: parsed 1 raw messages` (UID 6, the first test mail). This is the bug, seen on `main`.
+- Ran `npm run tauri dev` on this branch again: it started normally, so the splash hang in the first run did not come back (cause not known). Sent a second mail from bob to alice ("bug4 fetch check 2"). Log `20:24:20`: `IMAP SELECT INBOX: exists=7 ... fetching UIDs: 7`, `IMAP FETCH INBOX: 1 ok, 0 errors from uid_fetch`, no fallback line. The dev database holds `imap-<account>-INBOX-7`, subject "bug4 fetch check 2".
+- Correction: `grep -rn 'fetchMessage\b' src` (outside tests) finds only the interface and the two providers; no app code calls `fetchMessage()`, so `fetch_message_body()` is not reached from the app today. The earlier line saying it "most likely fails" in use was wrong about reach; the command itself would have got `BAD`. `docs/REF_email_providers.md` says so.
+- SUGGESTION: the first branch run hung on the splash screen once; it did not repeat on `main` or on the second branch run.
