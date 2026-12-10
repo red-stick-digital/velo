@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- [Node.js](https://nodejs.org/) (v18+)
+- [Node.js](https://nodejs.org/) 20.19+ or 22.12+ (what Vite 7 requires)
 - [Rust](https://www.rust-lang.org/tools/install) (latest stable)
 - Tauri v2 system dependencies ([see Tauri docs](https://v2.tauri.app/start/prerequisites/))
 
@@ -40,7 +40,7 @@ cd src-tauri && cargo build
 - **Setup:** `src/test/setup.ts` (imports `@testing-library/jest-dom/vitest`)
 - **Config:** `globals: true` -- no imports needed for `describe`, `it`, `expect`
 - **Location:** Tests are colocated with source files (e.g., `uiStore.test.ts` next to `uiStore.ts`)
-- **Count:** 130 test files across stores (8), services (70), utils (14), components (31), constants (3), router (1), hooks (2), and config (1)
+- **Count:** 135 test files across stores (8), services (74), utils (14), components (32), constants (3), router (1), hooks (2), and config (1), with 1,578 tests (2026-12-10, after PR #3)
 
 ### Zustand test pattern
 
@@ -77,9 +77,9 @@ Velo connects directly to Gmail via OAuth. You need your own Google Cloud creden
 2. Create a new project (or use an existing one)
 3. Enable the **Gmail API** and **Google Calendar API**
 4. Create OAuth 2.0 credentials (Desktop application)
-5. In Velo's Settings, enter your Client ID
+5. In Velo's Settings, enter your Client ID, and the client secret if Google gave you one
 
-> Velo uses PKCE flow -- no client secret is required.
+> Velo uses the PKCE flow. The client secret is optional and is stored encrypted.
 
 ### IMAP/SMTP
 
@@ -91,7 +91,7 @@ For non-Gmail providers (Outlook, Yahoo, iCloud, Fastmail, etc.):
 4. For other providers, enter IMAP/SMTP host, port, and security manually
 5. Test connection, then save
 
-> No Google Cloud project or Client ID needed. Passwords are encrypted with AES-256-GCM in the local database. Some providers (e.g., Gmail, Yahoo) require an app-specific password instead of your main password.
+> No Google Cloud project or Client ID needed. Passwords are encrypted with AES-256-GCM in the local database. Some providers (e.g., Gmail, Yahoo) require an app-specific password instead of your main password. Microsoft (personal accounts) and Yahoo can also sign in with OAuth instead of a password.
 
 ## AI Setup (Optional)
 
@@ -100,5 +100,7 @@ To enable AI features, add your API key for one or more providers in Settings:
 - **Anthropic Claude** -- [Get API key](https://console.anthropic.com/) -- Haiku 4.5 (default), Sonnet 4, Opus 4
 - **OpenAI** -- [Get API key](https://platform.openai.com/) -- GPT-4o Mini (default), GPT-4o, GPT-4.1 series
 - **Google Gemini** -- [Get API key](https://aistudio.google.com/) -- 2.5 Flash (default), 2.5 Pro
+- **GitHub Copilot (GitHub Models)** -- a GitHub personal access token with `models:read` -- GPT-4o Mini (default) and other OpenAI models
+- **Ollama or another local OpenAI-compatible server** -- no key; server URL (default `http://localhost:11434`) and model name (default `llama3.2`)
 
-After adding an API key, select which model to use for each provider in Settings > AI.
+One provider is active at a time, for every AI feature. After adding an API key, pick the provider and its model in Settings > AI. The model lists are in `src/services/ai/types.ts`.

@@ -44,7 +44,8 @@ fn build_transport(
                     .dangerous_accept_invalid_hostnames(true)
                     .build()
                     .map_err(|e| format!("SMTP TLS params error: {}", e))?;
-                builder = builder.tls(Tls::Required(tls_params));
+                // Wrapper keeps implicit TLS; Required would mean plaintext then STARTTLS.
+                builder = builder.tls(Tls::Wrapper(tls_params));
             }
 
             builder.build()
@@ -142,6 +143,47 @@ fn extract_envelope(raw: &[u8]) -> Result<lettre::address::Envelope, String> {
         .map_err(|e| format!("Envelope error: {}", e))
 }
 
+/// Remove every `Bcc:` header (including folded continuation lines) from the
+/// header section of a raw RFC 2822 message. The body is left untouched.
+///
+/// Bcc recipients are delivered via the SMTP envelope, so the header must not
+/// be transmitted: otherwise every recipient can see who was blind-copied.
+fn strip_bcc_header(raw: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(raw.len());
+    let mut pos = 0;
+    let mut skipping = false;
+
+    while pos < raw.len() {
+        let end = raw[pos..]
+            .iter()
+            .position(|&b| b == b'\n')
+            .map(|i| pos + i + 1)
+            .unwrap_or(raw.len());
+        let line = &raw[pos..end];
+
+        // Blank line ends the header section; copy the rest verbatim.
+        if line == b"\r\n" || line == b"\n" {
+            out.extend_from_slice(&raw[pos..]);
+            return out;
+        }
+
+        let is_continuation = matches!(line.first(), Some(b' ') | Some(b'\t'));
+        if is_continuation {
+            if !skipping {
+                out.extend_from_slice(line);
+            }
+        } else {
+            skipping = line.len() >= 4 && line[..4].eq_ignore_ascii_case(b"bcc:");
+            if !skipping {
+                out.extend_from_slice(line);
+            }
+        }
+        pos = end;
+    }
+
+    out
+}
+
 /// Send a pre-built RFC 2822 email via SMTP.
 ///
 /// The `raw_email_base64url` parameter is the full email message encoded as
@@ -153,10 +195,11 @@ pub async fn send_raw_email(
 ) -> Result<SmtpSendResult, String> {
     let raw_bytes = decode_base64url(raw_email_base64url)?;
     let envelope = extract_envelope(&raw_bytes)?;
+    let wire_bytes = strip_bcc_header(&raw_bytes);
     let transport = build_transport(config)?;
 
     transport
-        .send_raw(&envelope, &raw_bytes)
+        .send_raw(&envelope, &wire_bytes)
         .await
         .map(|_response| SmtpSendResult {
             success: true,
@@ -232,5 +275,85 @@ mod tests {
         let raw = b"From: alice@example.com\r\nTo: bob@example.com\r\nBcc: secret@example.com\r\nSubject: Test\r\n\r\nBody";
         let envelope = extract_envelope(raw).unwrap();
         assert_eq!(envelope.to().len(), 2);
+    }
+
+    #[test]
+    fn test_strip_bcc_header_removes_bcc() {
+        let raw = b"From: alice@example.com\r\nTo: bob@example.com\r\nBcc: secret@example.com\r\nSubject: Test\r\n\r\nBody";
+        let stripped = strip_bcc_header(raw);
+        assert_eq!(
+            stripped,
+            b"From: alice@example.com\r\nTo: bob@example.com\r\nSubject: Test\r\n\r\nBody".to_vec()
+        );
+    }
+
+    #[test]
+    fn test_strip_bcc_header_removes_folded_and_case_insensitive() {
+        let raw = b"From: a@example.com\r\nBCC: x@example.com,\r\n y@example.com\r\nTo: b@example.com\r\n\r\nBody";
+        let stripped = strip_bcc_header(raw);
+        assert_eq!(
+            stripped,
+            b"From: a@example.com\r\nTo: b@example.com\r\n\r\nBody".to_vec()
+        );
+    }
+
+    #[test]
+    fn test_strip_bcc_header_leaves_body_alone() {
+        let raw = b"From: a@example.com\r\nTo: b@example.com\r\n\r\nBcc: this line is body text";
+        assert_eq!(strip_bcc_header(raw), raw.to_vec());
+    }
+
+    #[test]
+    fn test_envelope_keeps_bcc_after_strip() {
+        let raw = b"From: alice@example.com\r\nTo: bob@example.com\r\nBcc: secret@example.com\r\nSubject: Test\r\n\r\nBody";
+        let envelope = extract_envelope(raw).unwrap();
+        let stripped = strip_bcc_header(raw);
+        assert_eq!(envelope.to().len(), 2);
+        assert!(!String::from_utf8_lossy(&stripped).to_lowercase().contains("bcc:"));
+    }
+
+    /// Connect the `"tls"` transport to a local listener that never greets,
+    /// and return the first byte the client sends. Implicit TLS opens with a
+    /// TLS handshake record (0x16); a STARTTLS client sends nothing until the
+    /// server's greeting, so it times out and returns `None`.
+    async fn first_byte_sent_on_tls_arm(accept_invalid_certs: bool) -> Option<u8> {
+        use tokio::io::AsyncReadExt;
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let config = SmtpConfig {
+            host: "127.0.0.1".to_string(),
+            port,
+            security: "tls".to_string(),
+            username: "alice@example.com".to_string(),
+            password: "unused".to_string(),
+            auth_method: "password".to_string(),
+            accept_invalid_certs,
+        };
+        let transport = build_transport(&config).unwrap();
+        let client = tokio::spawn(async move { transport.test_connection().await });
+
+        let (mut socket, _) = listener.accept().await.unwrap();
+        let mut byte = [0u8; 1];
+        let read = tokio::time::timeout(
+            std::time::Duration::from_secs(2),
+            socket.read_exact(&mut byte),
+        )
+        .await;
+        client.abort();
+        match read {
+            Ok(Ok(_)) => Some(byte[0]),
+            _ => None,
+        }
+    }
+
+    #[tokio::test]
+    async fn test_tls_arm_uses_implicit_tls_with_invalid_certs_accepted() {
+        assert_eq!(first_byte_sent_on_tls_arm(true).await, Some(0x16));
+    }
+
+    #[tokio::test]
+    async fn test_tls_arm_uses_implicit_tls_by_default() {
+        assert_eq!(first_byte_sent_on_tls_arm(false).await, Some(0x16));
     }
 }

@@ -367,6 +367,14 @@ pub async fn fetch_message_body(
 }
 
 /// Get UIDs of messages newer than `last_uid`.
+/// Search criteria for every UID above `last_uid`. The `UID` key matters: a
+/// bare `n:*` is a message sequence-number range (RFC 3501, section 6.4.4),
+/// which skips new mail once deletions leave UIDs above sequence numbers, and
+/// which GreenMail rejects outright.
+fn uids_after_query(last_uid: u32) -> String {
+    format!("UID {}:*", last_uid.saturating_add(1))
+}
+
 pub async fn fetch_new_uids(
     session: &mut ImapSession,
     folder: &str,
@@ -377,7 +385,7 @@ pub async fn fetch_new_uids(
         .map_err(|_| format!("SELECT {folder} timed out after {}s — check your server settings or network connection", IMAP_CMD_TIMEOUT.as_secs()))?
         .map_err(|e| format!("SELECT {folder} failed: {e}"))?;
 
-    let query = format!("{}:*", last_uid + 1);
+    let query = uids_after_query(last_uid);
     let uids = tokio::time::timeout(IMAP_SEARCH_TIMEOUT, session.uid_search(&query))
         .await
         .map_err(|_| format!("UID SEARCH timed out after {}s — check your server settings or network connection", IMAP_SEARCH_TIMEOUT.as_secs()))?
@@ -715,7 +723,7 @@ pub async fn delta_check_folders(
         }
 
         // UID SEARCH for messages newer than last_uid
-        let query = format!("{}:*", req.last_uid + 1);
+        let query = uids_after_query(req.last_uid);
         let new_uids = match tokio::time::timeout(IMAP_SEARCH_TIMEOUT, session.uid_search(&query)).await {
             Ok(Ok(uids)) => {
                 let mut result: Vec<u32> = uids.into_iter().filter(|&u| u > req.last_uid).collect();
@@ -931,6 +939,14 @@ pub async fn test_connection(config: &ImapConfig) -> Result<String, String> {
     ))
 }
 
+/// Encode a string as an IMAP quoted string (RFC 3501 section 4.3),
+/// escaping backslashes and double quotes. Matches what async-imap does
+/// for its own LOGIN/SELECT commands, so the raw fallback paths accept
+/// the same passwords and folder names (issue #256).
+fn imap_quote(value: &str) -> String {
+    format!("\"{}\"", value.replace('\\', "\\\\").replace('"', "\\\""))
+}
+
 /// Raw IMAP fetch: connect via raw TCP/TLS (bypassing async-imap),
 /// authenticate, SELECT folder, UID FETCH with full body, parse responses.
 ///
@@ -965,12 +981,16 @@ pub async fn raw_fetch_messages(
         let b64 = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, xoauth2.as_bytes());
         format!("a1 AUTHENTICATE XOAUTH2 {b64}\r\n")
     } else {
-        format!("a1 LOGIN \"{}\" \"{}\"\r\n", config.username, config.password)
+        format!(
+            "a1 LOGIN {} {}\r\n",
+            imap_quote(&config.username),
+            imap_quote(&config.password)
+        )
     };
     raw_send_and_wait(&mut reader, login_cmd.as_bytes(), "a1").await?;
 
     // SELECT
-    let select_cmd = format!("a2 SELECT \"{folder}\"\r\n");
+    let select_cmd = format!("a2 SELECT {}\r\n", imap_quote(folder));
     let select_response = raw_send_and_wait(&mut reader, select_cmd.as_bytes(), "a2").await?;
 
     // Parse SELECT response for UIDVALIDITY, EXISTS, UNSEEN
@@ -1063,13 +1083,17 @@ pub async fn raw_fetch_diagnostic(
     }
 
     // LOGIN
-    let login_cmd = format!("a1 LOGIN \"{}\" \"{}\"\r\n", config.username, config.password);
+    let login_cmd = format!(
+        "a1 LOGIN {} {}\r\n",
+        imap_quote(&config.username),
+        imap_quote(&config.password)
+    );
     stream.write_all(login_cmd.as_bytes()).await.map_err(|e| format!("LOGIN: {e}"))?;
     let n = stream.read(&mut buf).await.map_err(|e| format!("LOGIN read: {e}"))?;
     output.push_str(&format!("S: {}", String::from_utf8_lossy(&buf[..n])));
 
     // SELECT
-    let select_cmd = format!("a2 SELECT \"{folder}\"\r\n");
+    let select_cmd = format!("a2 SELECT {}\r\n", imap_quote(folder));
     stream.write_all(select_cmd.as_bytes()).await.map_err(|e| format!("SELECT: {e}"))?;
     tokio::time::sleep(std::time::Duration::from_millis(500)).await;
     let n = stream.read(&mut buf).await.map_err(|e| format!("SELECT read: {e}"))?;
@@ -1832,5 +1856,47 @@ fn format_address_list(addr: Option<&mail_parser::Address>) -> Option<String> {
         None
     } else {
         Some(parts.join(", "))
+    }
+}
+
+#[cfg(test)]
+mod uid_search_tests {
+    use super::uids_after_query;
+
+    #[test]
+    fn searches_by_uid_not_sequence_number() {
+        assert_eq!(uids_after_query(1), "UID 2:*");
+        assert_eq!(uids_after_query(0), "UID 1:*");
+    }
+
+    #[test]
+    fn does_not_overflow_at_max_uid() {
+        assert_eq!(uids_after_query(u32::MAX), format!("UID {}:*", u32::MAX));
+    }
+}
+
+#[cfg(test)]
+mod quote_tests {
+    use super::imap_quote;
+
+    #[test]
+    fn quotes_plain_value() {
+        assert_eq!(imap_quote("secret"), "\"secret\"");
+    }
+
+    #[test]
+    fn escapes_double_quote_in_password() {
+        // Issue #256: a `"` in the password broke the raw LOGIN command.
+        assert_eq!(imap_quote("pa\"ss"), "\"pa\\\"ss\"");
+    }
+
+    #[test]
+    fn escapes_backslash() {
+        assert_eq!(imap_quote("a\\b"), "\"a\\\\b\"");
+    }
+
+    #[test]
+    fn escapes_folder_names() {
+        assert_eq!(imap_quote("Work \"2026\""), "\"Work \\\"2026\\\"\"");
     }
 }

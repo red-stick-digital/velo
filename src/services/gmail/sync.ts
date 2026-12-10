@@ -5,19 +5,8 @@ import { upsertThread, setThreadLabels } from "../db/threads";
 import { upsertMessage } from "../db/messages";
 import { upsertAttachment } from "../db/attachments";
 import { updateAccountSyncState } from "../db/accounts";
-import { shouldNotifyForMessage, queueNewEmailNotification } from "../notifications/notificationManager";
-import { applyFiltersToMessages } from "../filters/filterEngine";
-import { getSetting } from "../db/settings";
-import { getMutedThreadIds } from "../db/threads";
-import { getThreadCategory } from "../db/threadCategories";
-import { getVipSenders } from "../db/notificationVips";
 import { getPendingOpsForResource } from "../db/pendingOperations";
-
-async function loadAutoArchiveCategories(): Promise<Set<string>> {
-  const raw = await getSetting("auto_archive_categories");
-  if (!raw) return new Set();
-  return new Set(raw.split(",").map((s) => s.trim()).filter(Boolean));
-}
+import { runIntake, categorizeThread, loadAutoArchiveCategories } from "../intake/intake";
 
 export interface SyncProgress {
   phase: "labels" | "threads" | "messages" | "done";
@@ -29,13 +18,13 @@ export type SyncProgressCallback = (progress: SyncProgress) => void;
 
 /**
  * Store a fetched thread's data (messages, labels, attachments) into the local DB.
- * Optionally pass autoArchiveCategories and client to enable auto-archiving.
+ * Pass autoArchiveCategories (initial sync) to categorize inbox threads as they
+ * are stored; delta sync leaves that to the intake funnel instead.
  */
 async function processAndStoreThread(
   thread: { id: string },
   accountId: string,
   parsedMessages: ParsedMessage[],
-  client?: GmailClient,
   autoArchiveCategories?: Set<string>,
 ): Promise<void> {
   const lastMessage = parsedMessages[parsedMessages.length - 1]!;
@@ -67,48 +56,6 @@ async function processAndStoreThread(
   });
 
   await setThreadLabels(accountId, thread.id, [...allLabelIds]);
-
-  // Rule-based categorization for inbox threads
-  if (allLabelIds.has("INBOX")) {
-    const { getThreadCategoryWithManual, setThreadCategory } = await import("@/services/db/threadCategories");
-    const existing = await getThreadCategoryWithManual(accountId, thread.id);
-    // Skip if manually categorized
-    if (!existing || !existing.isManual) {
-      const { categorizeByRules } = await import("@/services/categorization/ruleEngine");
-      const category = categorizeByRules({
-        labelIds: [...allLabelIds],
-        fromAddress: lastMessage.fromAddress,
-        listUnsubscribe: lastMessage.listUnsubscribe,
-      });
-      await setThreadCategory(accountId, thread.id, category, false);
-
-      // Auto-archive if category matches
-      if (client && autoArchiveCategories && autoArchiveCategories.has(category) && category !== "Primary") {
-        try {
-          await client.modifyThread(thread.id, undefined, ["INBOX"]);
-          allLabelIds.delete("INBOX");
-          await setThreadLabels(accountId, thread.id, [...allLabelIds]);
-        } catch (err) {
-          console.error(`Failed to auto-archive thread ${thread.id}:`, err);
-        }
-      }
-
-      // Hold thread if delivery schedule is active for this category
-      if (category !== "Primary") {
-        try {
-          const { getBundleRule, holdThread, getNextDeliveryTime } = await import("@/services/db/bundleRules");
-          const rule = await getBundleRule(accountId, category);
-          if (rule?.delivery_enabled && rule.delivery_schedule) {
-            const schedule = JSON.parse(rule.delivery_schedule);
-            const heldUntil = getNextDeliveryTime(schedule);
-            await holdThread(accountId, thread.id, category, heldUntil);
-          }
-        } catch (err) {
-          console.error(`Failed to check bundle rule for thread ${thread.id}:`, err);
-        }
-      }
-    }
-  }
 
   await Promise.all(parsedMessages.map(async (parsed) => {
     await upsertMessage({
@@ -149,6 +96,18 @@ async function processAndStoreThread(
       }),
     ));
   }));
+
+  // Initial sync: rule-based category, auto-archive and held delivery for inbox threads
+  if (autoArchiveCategories && allLabelIds.has("INBOX")) {
+    await categorizeThread(
+      accountId,
+      thread.id,
+      [...allLabelIds],
+      lastMessage,
+      parsedMessages.map((m) => m.id),
+      autoArchiveCategories,
+    );
+  }
 }
 
 /**
@@ -239,7 +198,7 @@ export async function initialSync(
         if (!thread.messages || thread.messages.length === 0) return;
 
         const parsedMessages = thread.messages.map(parseGmailMessage);
-        await processAndStoreThread(thread, accountId, parsedMessages, client, autoArchiveCategories);
+        await processAndStoreThread(thread, accountId, parsedMessages, autoArchiveCategories);
       } catch (err) {
         console.error(`Failed to sync thread ${stub.id}:`, err);
       }
@@ -339,14 +298,7 @@ export async function deltaSync(
       return;
     }
 
-    // Load settings once for the whole sync cycle
-    const autoArchiveCategories = await loadAutoArchiveCategories();
-    const mutedThreadIds = await getMutedThreadIds(accountId);
-    const smartNotifications = (await getSetting("smart_notifications")) !== "false";
-    const notifyCategories = new Set(
-      ((await getSetting("notify_categories")) ?? "Primary").split(",").map((s) => s.trim()).filter(Boolean),
-    );
-    const vipSenders = smartNotifications ? await getVipSenders(accountId) : new Set<string>();
+    const incoming: ParsedMessage[] = [];
 
     // Re-fetch affected threads in parallel (max 5 concurrent)
     const threadIds = [...affectedThreadIds];
@@ -365,55 +317,10 @@ export async function deltaSync(
           if (!thread.messages || thread.messages.length === 0) return;
 
           const parsedMessages = thread.messages.map(parseGmailMessage);
-          await processAndStoreThread(thread, accountId, parsedMessages, client, autoArchiveCategories);
+          await processAndStoreThread(thread, accountId, parsedMessages);
 
-          // Auto-archive muted threads that reappear in INBOX
-          if (mutedThreadIds.has(threadId)) {
-            const hasInbox = parsedMessages.some((m) => m.labelIds.includes("INBOX"));
-            if (hasInbox) {
-              try {
-                await client.modifyThread(threadId, undefined, ["INBOX"]);
-                await setThreadLabels(accountId, threadId,
-                  [...new Set(parsedMessages.flatMap((m) => m.labelIds))].filter((l) => l !== "INBOX"),
-                );
-              } catch (err) {
-                console.error(`Failed to auto-archive muted thread ${threadId}:`, err);
-              }
-            }
-          }
-
-          // Send desktop notifications for new unread inbox messages (smart-filtered)
-          // Skip notifications for muted threads
-          for (const parsed of parsedMessages) {
-            if (newInboxMessageIds.has(parsed.id) && !mutedThreadIds.has(threadId)) {
-              const fromAddr = parsed.fromAddress ?? undefined;
-              if (shouldNotifyForMessage(smartNotifications, notifyCategories, vipSenders, await getThreadCategory(accountId, threadId), fromAddr)) {
-                const sender = parsed.fromName ?? parsed.fromAddress ?? "Unknown";
-                queueNewEmailNotification(
-                  sender,
-                  parsed.subject ?? "",
-                  parsed.threadId,
-                  accountId,
-                  fromAddr,
-                );
-              }
-            }
-          }
-
-          // Apply filters to new inbox messages in this thread
-          const newMessages = parsedMessages.filter((m) => newInboxMessageIds.has(m.id));
-          if (newMessages.length > 0) {
-            try {
-              await applyFiltersToMessages(accountId, newMessages);
-            } catch (err) {
-              console.error(`Failed to apply filters to thread ${threadId}:`, err);
-            }
-
-            // Apply smart labels (fire-and-forget, non-blocking)
-            import("@/services/smartLabels/smartLabelManager")
-              .then(({ applySmartLabelsToMessages }) => applySmartLabelsToMessages(accountId, newMessages))
-              .catch((err) => console.error("Smart label error:", err));
-          }
+          // New unread inbox messages go through the intake funnel after the cycle
+          incoming.push(...parsedMessages.filter((m) => newInboxMessageIds.has(m.id)));
         } catch (err) {
           console.error(`Failed to re-sync thread ${threadId}:`, err);
         }
@@ -423,10 +330,11 @@ export async function deltaSync(
 
     await updateAccountSyncState(accountId, latestHistoryId);
 
-    // Fire-and-forget AI categorization for new threads
-    import("@/services/ai/categorizationManager")
-      .then(({ categorizeNewThreads }) => categorizeNewThreads(accountId))
-      .catch((err) => console.error("Categorization error:", err));
+    try {
+      await runIntake(accountId, incoming);
+    } catch (err) {
+      console.error(`Intake failed for account ${accountId}:`, err);
+    }
   } catch (err) {
     // historyId might be too old — need full re-sync
     const message = err instanceof Error ? err.message : String(err);

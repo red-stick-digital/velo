@@ -23,158 +23,133 @@ Velo follows a **three-layer architecture** with clear separation of concerns.
 ## Tech Stack
 
 | Layer | Technology |
-|-------|-----------|
 | **Framework** | [Tauri v2](https://v2.tauri.app/) |
-| **Frontend** | React 19, TypeScript, Zustand 5 |
+| **Frontend** | React 19, TypeScript, Zustand 5, TanStack Router |
 | **Styling** | Tailwind CSS v4 |
 | **Editor** | TipTap v3 |
 | **Backend** | Rust |
 | **Database** | SQLite (via tauri-plugin-sql) |
 | **Search** | FTS5 with trigram tokenizer |
-| **AI** | Anthropic Claude, OpenAI GPT, Google Gemini (user-selectable models per provider) |
+| **AI** | Anthropic Claude, OpenAI, Google Gemini, GitHub Models, and local Ollama-compatible servers |
 | **Icons** | Lucide React |
 | **Drag & Drop** | @dnd-kit |
 | **Testing** | Vitest + Testing Library |
 
+Detailed, code-checked facts for each area are in the `docs/REF_*.md` files; this page is the overview.
+
 ## Data Flow
 
-1. **Sync** -- Background sync every 60s. Gmail accounts use Gmail History API (delta sync, falls back to full sync if history expires ~30 days). IMAP accounts use UIDVALIDITY/last_uid tracking for efficient delta sync.
-2. **Storage** -- All messages, threads, labels, contacts, calendar events, and AI results stored in local SQLite (34 tables) with FTS5 full-text indexing.
-3. **State** -- Eight Zustand stores manage UI state. No middleware, no persistence needed -- ephemeral state rebuilds from SQLite on startup.
-4. **Rendering** -- Email HTML is sanitized with DOMPurify and rendered in sandboxed iframes. Remote images blocked by default.
-5. **Background services** -- Seven interval checkers run continuously: sync (60s), snooze (60s), scheduled send (60s), follow-up reminders (60s), newsletter bundles (60s), offline queue processor (30s), and attachment pre-cache (15min).
-6. **Security** -- Phishing link detection scores message links with 10 heuristic rules. SPF/DKIM/DMARC authentication headers parsed and displayed as badges.
+1. **Sync**: background sync every 60s. Gmail accounts use the Gmail History API (delta sync, with a full sync when the history id has expired). IMAP accounts use UIDVALIDITY and last-UID tracking per folder.
+2. **Storage**: messages, threads, labels, contacts, calendar events, tasks, and AI results are stored in local SQLite (34 app tables, plus `_migrations` and the `messages_fts` search index).
+3. **State**: nine Zustand stores hold UI state, rebuilt from SQLite on startup.
+4. **Rendering**: email HTML is sanitized with DOMPurify and rendered in a sandboxed iframe. Remote images are blocked by default.
+5. **Background services**: interval checkers run while the app is open: sync (60s), snooze (60s), scheduled send (60s), follow-up reminders (60s), newsletter bundles (60s), offline queue (30s), attachment pre-cache (15min), and update check (4h).
+6. **Security**: phishing link detection scores links with 10 heuristic rules. SPF, DKIM and DMARC results are parsed and shown as badges.
 
 ## Project Structure
 
 ```
 velo/
 ├── src/
-│   ├── components/           # React components (14 groups, ~94 files)
-│   │   ├── layout/           # Sidebar, EmailList, ReadingPane, TitleBar
-│   │   ├── email/            # ThreadView, MessageItem, EmailRenderer,
-│   │   │                     # ContactSidebar, SmartReplySuggestions,
-│   │   │                     # InlineReply, ThreadSummary, FollowUpDialog,
-│   │   │                     # AuthBadge, AuthWarningBanner, PhishingBanner,
-│   │   │                     # LinkConfirmDialog, CategoryTabs
-│   │   ├── composer/         # Composer, AddressInput, EditorToolbar,
-│   │   │                     # AiAssistPanel, ScheduleSendDialog, FromSelector
-│   │   ├── search/           # CommandPalette, SearchBar, ShortcutsHelp, AskInbox
-│   │   ├── settings/         # SettingsPage, FilterEditor, LabelEditor,
-│   │   │                     # SubscriptionManager, ContactEditor,
-│   │   │                     # QuickStepEditor, SmartFolderEditor
-│   │   ├── accounts/         # AddAccount, AddImapAccount, AccountSwitcher, SetupClientId
-│   │   ├── calendar/         # CalendarPage, MonthView, WeekView, DayView,
-│   │   │                     # EventCard, EventCreateModal
-│   │   ├── attachments/      # AttachmentLibrary, AttachmentGridItem, AttachmentListItem
-│   │   ├── tasks/            # TasksPage, TaskItem, TaskSidebar, TaskQuickAdd,
-│   │   │                     # AiTaskExtractDialog
-│   │   ├── help/             # HelpPage, HelpSidebar, HelpSearchBar,
-│   │   │                     # HelpCard, HelpCardGrid, HelpTooltip
-│   │   ├── labels/           # LabelForm
-│   │   ├── dnd/              # DndProvider (drag threads → sidebar labels)
-│   │   └── ui/               # EmptyState, Skeleton, ContextMenu, OfflineBanner, illustrations/
+│   ├── main.tsx, App.tsx     # Entry; main window, thread pop-out, composer pop-out
+│   ├── components/           # React components (13 groups, 99 non-test files)
+│   │   ├── layout/  email/  composer/  search/  settings/  accounts/
+│   │   ├── calendar/  attachments/  tasks/  help/  labels/  dnd/
+│   │   └── ui/               # Shared UI, with illustrations/
 │   ├── services/             # Business logic layer
-│   │   ├── db/               # SQLite queries (29 files), migrations, FTS5
+│   │   ├── db/               # SQLite queries (33 non-test files), migrations, FTS5
 │   │   ├── email/            # EmailProvider abstraction, providerFactory,
 │   │   │                     # gmailProvider, imapSmtpProvider
-│   │   ├── gmail/            # GmailClient, tokenManager, syncManager
+│   │   ├── gmail/            # GmailClient, auth, tokenManager, sync, syncManager
 │   │   ├── imap/             # IMAP sync, folder mapper, auto-discovery,
 │   │   │                     # config builder, Tauri command wrappers
-│   │   ├── threading/        # JWZ threading engine for IMAP conversations
-│   │   ├── ai/               # AI service, 3 providers, categorization, Ask Inbox,
-│   │   │                     # writing style analysis, auto-drafts, task extraction
+│   │   ├── oauth/            # Microsoft and Yahoo OAuth for IMAP/SMTP
+│   │   ├── threading/        # JWZ threading for IMAP conversations
+│   │   ├── ai/               # AI service, 5 providers, categorization, Ask Inbox,
+│   │   │                     # writing style, auto-drafts, task extraction
+│   │   ├── calendar/         # Google Calendar and CalDAV providers
 │   │   ├── google/           # Google Calendar API
-│   │   ├── composer/         # Draft auto-save
-│   │   ├── search/           # Query parser, SQL builder
-│   │   ├── filters/          # Auto-apply filter engine
-│   │   ├── categorization/   # Rule-based categorization engine
-│   │   ├── snooze/           # Snooze & scheduled send checkers
-│   │   ├── followup/         # Follow-up reminder checker
-│   │   ├── bundles/          # Newsletter bundle manager
-│   │   ├── notifications/    # OS notification manager
-│   │   ├── contacts/         # Gravatar integration
-│   │   ├── attachments/      # Attachment cache manager, pre-cache manager
-│   │   ├── unsubscribe/      # One-click unsubscribe (RFC 8058)
-│   │   ├── quickSteps/       # Quick step executor, types, defaults
-│   │   ├── queue/            # Offline queue processor
-│   │   ├── tasks/            # Task recurrence manager
-│   │   ├── emailActions.ts   # Centralized email action service (offline-aware)
-│   │   ├── badgeManager.ts   # Taskbar badge count
-│   │   ├── deepLinkHandler.ts # mailto: protocol handler
-│   │   └── globalShortcut.ts # System-wide compose shortcut
-│   ├── stores/               # Zustand stores (9): ui, account, thread,
-│   │                         # composer, label, contextMenu, shortcut, smartFolder, task
-│   ├── hooks/                # useKeyboardShortcuts, useClickOutside, useContextMenu
-│   ├── utils/                # crypto, date, emailBuilder, sanitize, imageBlocker,
-│   │                         # mailtoParser, fileUtils, templateVariables, noReply
+│   │   ├── phishing/         # Phishing scanner
+│   │   ├── smartLabels/      # AI auto-labeling
+│   │   ├── composer/  search/  filters/  categorization/  snooze/
+│   │   ├── followup/  bundles/  notifications/  contacts/  attachments/
+│   │   ├── unsubscribe/  quickSteps/  queue/  tasks/
+│   │   ├── emailActions.ts   # Offline-aware email actions
+│   │   ├── backgroundCheckers.ts, updateManager.ts, badgeManager.ts,
+│   │   └── deepLinkHandler.ts, globalShortcut.ts
+│   ├── stores/               # Zustand stores (9)
+│   ├── router/               # TanStack Router, hash history
+│   ├── hooks/                # useKeyboardShortcuts, useClickOutside,
+│   │                         # useContextMenu, useRouteNavigation
+│   ├── utils/                # crypto, sanitize, imageBlocker, emailBuilder,
+│   │                         # phishingDetector, mailtoParser, and others
 │   ├── constants/            # Keyboard shortcuts, color themes, help content
 │   └── styles/               # Tailwind CSS v4 globals
 ├── src-tauri/
-│   ├── src/                  # Rust backend (tray, OAuth, splash, single-instance,
-│   │   │                     # IMAP client, SMTP client, Tauri commands)
+│   ├── src/                  # lib.rs, commands.rs, oauth.rs, imap/, smtp/
 │   ├── capabilities/         # Tauri v2 permissions
-│   └── icons/                # App icons (all platforms)
-├── docs/                     # Documentation
-├── package.json
-├── CLAUDE.md                 # AI coding assistant context
+│   └── icons/                # App icons
+├── docs/                     # Documentation, including the REF_*.md files
+├── AGENTS.md                 # Working rules for AI coding agents
+├── CLAUDE.md                 # Imports AGENTS.md
 └── README.md
 ```
 
 ## Rust Backend
 
-The Rust layer (`src-tauri/src/`) handles system integration and performance-critical email protocol operations. It provides:
+The Rust layer (`src-tauri/src/`) handles system integration and the mail protocols:
 
-- **System tray** -- Show/hide, check mail, quit menu
-- **OAuth server** -- Localhost PKCE server on port 17248
-- **IMAP client** (`imap/`) -- Full IMAP protocol via `async-imap` + `mail-parser`. Supports TLS/STARTTLS/plain, XOAuth2 auth. Operations: FETCH, STORE, MOVE, DELETE, APPEND, LIST, STATUS
-- **SMTP client** (`smtp/`) -- Email sending via `lettre`. Supports TLS/STARTTLS/plain. Parses RFC 2822 envelopes
-- **Splash screen** -- Shown during initialization, closed when ready
-- **Single instance** -- Prevents duplicate app windows, forwards deep link args
-- **Minimize to tray** -- Hides on close instead of quitting
-- **Custom titlebar** -- Overlay on macOS, frameless on Windows/Linux
-- **Windows AUMID** -- Set for proper notification identity
+- **System tray**: Show Velo, Check for Mail, Quit (Tauri tray on macOS and Windows, KSNI on Linux)
+- **OAuth**: loopback server on `127.0.0.1` (port 17248 for Google, trying the next three if taken), plus token exchange and refresh
+- **IMAP client** (`imap/`): `async-imap` + `mail-parser`, over TLS, STARTTLS or plain, with password or XOAUTH2
+- **SMTP client** (`smtp/`): `lettre`, over TLS, STARTTLS or plain
+- **Splash screen**, **single instance** (forwards deep-link arguments), **minimize to tray** on close
+- **Custom titlebar**: overlay on macOS, no decorations on Windows and Linux
+- **Windows AUMID** set for notification identity
 
-**Tauri commands:** `start_oauth_server`, `close_splashscreen`, `set_tray_tooltip`, `open_devtools`, 11 IMAP commands (`imap_test_connection`, `imap_list_folders`, `imap_fetch_messages`, etc.), 2 SMTP commands (`smtp_send_email`, `smtp_test_connection`)
+**Tauri commands (25):** 3 OAuth (`start_oauth_server`, `oauth_exchange_token`, `oauth_refresh_token`), 3 app (`close_splashscreen`, `set_tray_tooltip`, `open_devtools`), 17 IMAP, and 2 SMTP (`smtp_send_email`, `smtp_test_connection`). The full list is in `src-tauri/src/lib.rs` and `docs/REF_architecture.md`.
 
-**Plugins (13):** sql, notification, opener, log, dialog, fs, http, single-instance, autostart, deep-link, global-shortcut
+**Plugins (14):** single-instance, autostart, deep-link, global-shortcut, sql, notification, opener, dialog, fs, http, updater, process, os, log
 
 **Rust dependencies (IMAP/SMTP):** `async-imap`, `tokio-native-tls`, `mail-parser`, `lettre`
 
 ## Service Layer
 
-All business logic lives in `src/services/` as plain async functions (except `GmailClient` class). Email operations use the `EmailProvider` abstraction — all sync/send flows go through `providerFactory.ts` which returns the appropriate provider (Gmail API or IMAP/SMTP) based on the account type.
+All business logic lives in `src/services/` as plain async functions; `GmailClient` and the provider classes are the classes. Sync and send go through the `EmailProvider` abstraction: `providerFactory.ts` returns the Gmail API or IMAP/SMTP provider for each account.
 
 | Service | Description |
 |---------|-------------|
-| `db/` | SQLite queries (29 files), migrations, FTS5 search |
-| `email/` | EmailProvider abstraction, provider factory, Gmail/IMAP adapters |
-| `gmail/` | Gmail client, token management, sync engine |
+| `db/` | SQLite queries, migrations, FTS5 search |
+| `email/` | EmailProvider abstraction, provider factory, Gmail and IMAP providers |
+| `gmail/` | Gmail client, OAuth, token management, sync engine |
 | `imap/` | IMAP sync, folder-to-label mapping, auto-discovery, Tauri command wrappers |
-| `threading/` | JWZ threading algorithm for IMAP message grouping |
-| `ai/` | AI service with 3 providers (selectable models), categorization, Ask Inbox, writing style analysis, auto-drafts, task extraction |
+| `oauth/` | Microsoft and Yahoo OAuth for IMAP/SMTP accounts |
+| `threading/` | JWZ threading for IMAP message grouping |
+| `ai/` | AI service with 5 providers (Claude, OpenAI, Gemini, GitHub Models, Ollama), categorization, Ask Inbox, writing style, auto-drafts, task extraction |
+| `calendar/` | Calendar providers: Google Calendar and CalDAV |
 | `google/` | Google Calendar API |
 | `composer/` | Draft auto-save (3s debounce) |
 | `search/` | Gmail-style query parser, SQL builder |
-| `filters/` | Auto-apply filter engine (AND logic) |
+| `filters/` | Filter engine (AND logic), applied to new Gmail messages during sync |
 | `categorization/` | Rule-based categorization before AI fallback |
-| `snooze/` | Snooze & scheduled send background checkers |
+| `snooze/` | Snooze and scheduled send background checkers |
 | `followup/` | Follow-up reminder checker |
 | `bundles/` | Newsletter bundling with delivery schedules |
 | `notifications/` | OS notifications with VIP filtering |
 | `contacts/` | Gravatar integration |
-| `attachments/` | Local attachment caching, pre-cache recent attachments |
+| `attachments/` | Local attachment caching, pre-cache of recent attachments |
 | `unsubscribe/` | One-click unsubscribe (RFC 8058) |
-| `quickSteps/` | Custom action chains with executor engine |
+| `phishing/` | Phishing link scanner |
+| `quickSteps/` | Custom action chains (17 action types) |
 | `queue/` | Offline queue processor with exponential backoff |
 | `tasks/` | Task recurrence manager |
-| `smartLabels/` | AI-powered auto-labeling with two-phase matching (criteria + AI) |
+| `smartLabels/` | AI auto-labeling with two-phase matching (criteria, then AI) |
 
-**Root-level services:** `emailActions.ts` (centralized offline-aware email actions), `badgeManager.ts` (taskbar badge), `deepLinkHandler.ts` (mailto: protocol), `globalShortcut.ts` (system-wide compose)
+**Root-level services:** `emailActions.ts` (offline-aware email actions), `backgroundCheckers.ts` (interval checker factory), `updateManager.ts` (app updates), `badgeManager.ts` (taskbar badge), `deepLinkHandler.ts` (`mailto:`), `globalShortcut.ts` (system-wide compose)
 
 ## UI Layer
 
-Nine Zustand stores manage ephemeral UI state:
+Nine Zustand stores manage UI state:
 
 | Store | Purpose |
 |-------|---------|
@@ -190,24 +165,24 @@ Nine Zustand stores manage ephemeral UI state:
 
 ## Database
 
-SQLite via Tauri SQL plugin. 19 migrations, 35 tables total.
-
-Key tables: `accounts` (with `provider`, IMAP/SMTP fields), `messages` (with FTS5 index, `auth_results`, IMAP headers, `imap_uid`, `imap_folder`), `threads` (with `is_pinned`, `is_muted`), `thread_labels`, `labels` (with `imap_folder_path`, `imap_special_use`), `contacts`, `attachments` (with `imap_part_id`), `filter_rules`, `scheduled_emails`, `templates`, `signatures`, `image_allowlist`, `settings`, `ai_cache`, `thread_categories`, `calendar_events`, `follow_up_reminders`, `notification_vips`, `unsubscribe_actions`, `bundle_rules`, `bundled_threads`, `send_as_aliases`, `smart_folders`, `link_scan_results`, `phishing_allowlist`, `quick_steps`, `folder_sync_state` (IMAP sync tracking), `pending_operations` (offline action queue), `local_drafts` (offline draft persistence), `writing_style_profiles` (AI writing style per account), `tasks` (full task management with priorities, subtasks, recurrence), `task_tags` (custom task tag colors), `smart_label_rules` (AI-powered auto-labeling rules).
+SQLite via the Tauri SQL plugin. 24 migrations; 34 app tables plus `_migrations` and the `messages_fts` index. The table list and notes are in `docs/REF_database.md`; columns are in `src/services/db/migrations.ts`.
 
 ## Startup Sequence
 
 1. Run database migrations
-2. Restore persisted settings (theme, sidebar, density, font scale, reading pane, etc.)
+2. Restore persisted settings (theme, sidebar, density, font scale, reading pane, and others)
 3. Load custom keyboard shortcuts
-4. Initialize email providers for all accounts (Gmail API clients + IMAP providers), sync send-as aliases for Gmail accounts
-5. Start background sync (60s interval), backfill uncategorized threads
+4. Initialize email providers for all accounts, and fetch send-as aliases for Gmail accounts
+5. Start background sync (60s interval)
 6. Start background checkers (snooze, scheduled send, follow-up, bundles, queue processor, attachment pre-cache)
-7. Initialize network status detection (online/offline listeners)
-8. Initialize OS notifications
-9. Register global compose shortcut
-10. Initialize deep link handler (`mailto:`)
-11. Update taskbar badge count
-12. Close splash screen, show main window
+7. Initialize OS notifications
+8. Register the global compose shortcut
+9. Initialize the deep link handler (`mailto:`)
+10. Update the taskbar badge count
+11. Start the update checker
+12. Close the splash screen and show the main window
+
+Online and offline listeners and the backfill of uncategorized threads are set up in separate effects in `src/App.tsx`.
 
 ## Packaging & Distribution
 

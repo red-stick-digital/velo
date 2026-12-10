@@ -6,14 +6,14 @@ Thank you for your interest in contributing to Velo! This guide will help you ge
 
 ### Prerequisites
 
-- [Node.js](https://nodejs.org/) v18+
+- [Node.js](https://nodejs.org/) 20.19+ or 22.12+ (what Vite 7 requires)
 - [Rust](https://www.rust-lang.org/tools/install)
 - [Tauri v2 prerequisites](https://v2.tauri.app/start/prerequisites/)
 
 ### Setup
 
 ```bash
-git clone https://github.com/avihaymenahem/velo.git
+git clone https://github.com/red-stick-digital/velo.git
 cd velo
 npm install
 npm run tauri dev
@@ -21,18 +21,18 @@ npm run tauri dev
 
 ## Development Workflow
 
-1. **Fork** the repository and create a branch from `main`
-2. **Make your changes** -- see the sections below for guidelines
+1. **Create a branch** from `main`
+2. **Make your changes** -- see the sections below, and the working rules in [AGENTS.md](AGENTS.md)
 3. **Run tests** before submitting: `npm run test`
 4. **Type-check** your code: `npx tsc --noEmit`
-5. **Open a pull request** against `main`
+5. **Open a draft pull request** against `main`
 
 ## Project Structure
 
 | Directory | Purpose |
 |-----------|---------|
 | `src-tauri/` | Rust backend (Tauri commands, plugins, system tray) |
-| `src/components/` | React UI components (12 groups) |
+| `src/components/` | React UI components (13 groups) |
 | `src/stores/` | Zustand state stores |
 | `src/services/` | Business logic (email, AI, sync, DB) |
 | `src/services/db/` | SQLite query functions and migrations |
@@ -91,18 +91,14 @@ chore: bump tauri to v2.10
 - Include screenshots for UI changes
 - Ensure all tests pass and there are no type errors
 
-## Reporting Bugs
+## Reporting Bugs and Feature Requests
 
-Use the [bug report template](https://github.com/avihaymenahem/velo/issues/new?template=bug_report.yml) on GitHub Issues. Include:
+GitHub Issues are turned off on this repository. Open work, bugs included, is tracked in [docs/BACKLOG.md](docs/BACKLOG.md). When reporting a bug, include:
 
 - Steps to reproduce
 - Expected vs. actual behavior
 - OS and Velo version
 - Screenshots or logs if applicable
-
-## Feature Requests
-
-Use the [feature request template](https://github.com/avihaymenahem/velo/issues/new?template=feature_request.yml) on GitHub Issues.
 
 ## License
 
@@ -110,7 +106,7 @@ By contributing, you agree that your contributions will be licensed under the [A
 
 ## Packaging
 
-This project uses GitHub Actions to build Flatpak and RPM packages for Linux distributions. To test these builds locally, follow the instructions below.
+Upstream used GitHub Actions to build Flatpak and RPM packages for Linux distributions. On this repository Actions is off (`docs/REF_build_and_release.md`). To test these builds locally, follow the instructions below.
 
 ### Testing the Flatpak Build
 
