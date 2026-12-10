@@ -2,6 +2,13 @@
 
 Finished work, newest first: date, what changed, the pull request, and the task file. An entry is added when Marshall accepts the result (`AGENTS.md`, When Marshall has accepted the result). Searched when needed, not read before a task.
 
+## 2026-12-10: One intake funnel for new mail (phase 1)
+
+- What changed: the steps for new mail (mute, filters, category with auto-archive and held delivery, smart labels, notify, AI categorization) moved out of Gmail sync into `runIntake()` in `src/services/intake/intake.ts`, which IMAP delta sync now also calls, so filters and notifications run on IMAP accounts. Notify runs last and skips mail a filter or category took out of the inbox. Filters act through `emailActions.ts` with the matched message ids. Phases 2 to 5 are planned in the same task file, not built.
+- Proven in the desktop app: on the local test server, a filter's Archive applied to a matching IMAP message and not to a control. Notifications were not checked in the app, since the dev build cannot be allowed notifications; the unit tests cover them.
+- Pull request: #3, merged on Marshall's word on 2026-12-10.
+- Task file: `docs/UPGRADE_mail_funnel.md` (still open for phases 2 to 5).
+
 ## 2026-12-09: SMTP over SSL/TLS with self-signed certificates
 
 - What changed: with "Accept self-signed certificates" on, the SSL/TLS branch of `build_transport()` in `src-tauri/src/smtp/client.rs` used `Tls::Required`, which in `lettre` means a plaintext start and then STARTTLS, so it never connected. It now uses `Tls::Wrapper`. Two tests check that the first byte sent is a TLS handshake record. On `main` since upstream `a5f7cec` (#148).

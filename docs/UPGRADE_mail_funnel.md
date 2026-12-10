@@ -12,7 +12,7 @@ This file is the design and the phased plan. Nothing is built until Marshall app
 
 ## Status
 
-in progress (phase 1 built on this branch 2026-12-09, waiting on Marshall's review and a desktop-app try; phases 2 to 5 not started)
+in progress (phase 1 merged into `main` in PR #3 on 2026-12-10 on Marshall's word; phases 2 to 5 not started)
 
 ## Model
 
@@ -134,3 +134,5 @@ Stop after the design and plan are written and the decision cards are posted. Bu
 - `npx tsc --noEmit`: clean. `npm run build`: built. `npm run test`: first full run on this branch showed 3 failed tests in 1 file, not captured (no file name kept); 10 full runs since on this branch, 1,574 of 1,574 passed each time; 3 runs on `main` passed 1,560 of 1,560. Not reproduced; flagged.
 - Docs: `docs/REF_email_providers.md` lives on draft PR 2's branch, not here. When both merge, its Gmail line "Filters ... are not called from the IMAP sync" must change to: filters and the other intake steps run for both providers through `src/services/intake/intake.ts`.
 - What only the desktop app can prove: on an IMAP account, make a filter (From contains a test address, action Archive), send a message from that address, and check it leaves the inbox on the server with no notification; then send one that matches no filter and check a notification appears.
+- 2026-12-10: merged `main` (PRs #1, #6, #7, #8) into this branch, no conflicts. Done gate: `npx tsc --noEmit` exit 0; `npx vitest run` 1,577 of 1,578 passed, the one failure is the all-day event test in `src/services/calendar/icalHelper.test.ts` that fails west of UTC on `main` too (`docs/STARTER.md`, section 9); `npm run build` exit 0; `cargo test` 19 passed; `cargo clippy` the same 3 old warnings in `src-tauri/src/imap/client.rs`.
+- Docs: `docs/REF_email_providers.md` now states the funnel in The provider interface, and its old Gmail line "not called from the IMAP sync" is gone; `docs/development.md` test count 1,578; `docs/BACKLOG.md` and `docs/archive/HISTORY.md` updated. Marshall asked to merge PR 3 on 2026-12-10.
