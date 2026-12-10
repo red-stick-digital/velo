@@ -367,6 +367,14 @@ pub async fn fetch_message_body(
 }
 
 /// Get UIDs of messages newer than `last_uid`.
+/// Search criteria for every UID above `last_uid`. The `UID` key matters: a
+/// bare `n:*` is a message sequence-number range (RFC 3501, section 6.4.4),
+/// which skips new mail once deletions leave UIDs above sequence numbers, and
+/// which GreenMail rejects outright.
+fn uids_after_query(last_uid: u32) -> String {
+    format!("UID {}:*", last_uid.saturating_add(1))
+}
+
 pub async fn fetch_new_uids(
     session: &mut ImapSession,
     folder: &str,
@@ -377,7 +385,7 @@ pub async fn fetch_new_uids(
         .map_err(|_| format!("SELECT {folder} timed out after {}s — check your server settings or network connection", IMAP_CMD_TIMEOUT.as_secs()))?
         .map_err(|e| format!("SELECT {folder} failed: {e}"))?;
 
-    let query = format!("{}:*", last_uid + 1);
+    let query = uids_after_query(last_uid);
     let uids = tokio::time::timeout(IMAP_SEARCH_TIMEOUT, session.uid_search(&query))
         .await
         .map_err(|_| format!("UID SEARCH timed out after {}s — check your server settings or network connection", IMAP_SEARCH_TIMEOUT.as_secs()))?
@@ -715,7 +723,7 @@ pub async fn delta_check_folders(
         }
 
         // UID SEARCH for messages newer than last_uid
-        let query = format!("{}:*", req.last_uid + 1);
+        let query = uids_after_query(req.last_uid);
         let new_uids = match tokio::time::timeout(IMAP_SEARCH_TIMEOUT, session.uid_search(&query)).await {
             Ok(Ok(uids)) => {
                 let mut result: Vec<u32> = uids.into_iter().filter(|&u| u > req.last_uid).collect();
@@ -1848,6 +1856,22 @@ fn format_address_list(addr: Option<&mail_parser::Address>) -> Option<String> {
         None
     } else {
         Some(parts.join(", "))
+    }
+}
+
+#[cfg(test)]
+mod uid_search_tests {
+    use super::uids_after_query;
+
+    #[test]
+    fn searches_by_uid_not_sequence_number() {
+        assert_eq!(uids_after_query(1), "UID 2:*");
+        assert_eq!(uids_after_query(0), "UID 1:*");
+    }
+
+    #[test]
+    fn does_not_overflow_at_max_uid() {
+        assert_eq!(uids_after_query(u32::MAX), format!("UID {}:*", u32::MAX));
     }
 }
 
