@@ -2,11 +2,11 @@
 ## Ask
 Archiving on an IMAP account whose server has no Archive folder: Velo showed the mail archived on the local test server, and the server move most likely failed. Unverified; prove it on the server before fixing anything. This touches moving mail on the server, so treat it as top tier.
 ## Status
-in review (cause 1); cause 2 waits for the combined archive design
+in review (cause 1 and the delete fix); cause 2 waits for the combined archive design
 ## Model
 Top tier, rows "is a bug with no known cause" and Marshall's instruction (moving mail on the server); this session runs on Opus 5.5.
 ## Scope
-In: proving what the server holds after an archive, and why; then cause 1, UI actions that send no message ids (`src/services/emailActions.ts`).
+In: proving what the server holds after an archive, and why; then cause 1, UI actions that send no message ids (`src/services/emailActions.ts`); then delete forever removing other mail (`delete_messages()`, added by Marshall 2026-12-11).
 Out: cause 2, the missing Archive folder (waits for a design, `docs/BACKLOG.md`); Gmail behaviour; mail already out of step.
 ## Plan
 - [x] Symptom: on 2026-12-09 Velo showed alice's mail archived; server state not checked.
@@ -16,11 +16,13 @@ Out: cause 2, the missing Archive folder (waits for a design, `docs/BACKLOG.md`)
 - [x] Prove the UI archive path in the app (Marshall archives one thread, then check the server).
 - [x] Decisions (Marshall, 2026-12-10): see Progress.
 - [x] Cause 1: look up the message ids in `emailActions.ts`; tests; done gate; prove in the app; draft pull request.
+- [x] Delete forever: `UID EXPUNGE` in `delete_messages()`; tests; done gate; prove on GreenMail.
 - [ ] Cause 2: waits for the combined or separate archive design.
 ## Acceptance
 - [x] `npx vitest run src/services/emailActions.test.ts` passes, with tests for actions given no message ids.
-- [x] Done gate (`docs/STARTER.md` section 5), except the all-day test that PR #10 fixes. No change under `src-tauri/`.
-- [x] Docs match the code: `docs/REF_email_providers.md`, Offline queue; `docs/BACKLOG.md`.
+- [x] Done gate (`docs/STARTER.md` section 5), except the all-day test that PR #10 fixes. Includes `cargo test` and `cargo clippy` since the delete fix.
+- [x] Delete forever leaves another mail marked `\Deleted` in the same folder alone, on GreenMail.
+- [x] Docs match the code: `docs/REF_email_providers.md`, Offline queue and the delete forever line above it; `docs/BACKLOG.md`.
 - [x] What only the desktop app can prove: a toolbar star and a toolbar archive on alice reach the server.
 ## Stop point
 Report the findings before any code change (done); then stop at the draft pull request for cause 1.
@@ -62,3 +64,10 @@ Report the findings before any code change (done); then stop at the draft pull r
 - Move bug, separate cause: `MoveToFolderDialog.tsx` line 106 passes the label id (`folder-Projects`) as the folder path; the label's `imap_folder_path` is `Projects`. `applyLocalDbUpdate()` also has no `moveToFolder` case, so a move changes nothing in the local database. Not fixed here; in `docs/BACKLOG.md`.
 - Startup hang seen again: the first `npm run tauri dev` of this test stayed on the splash screen for about 3 minutes (400 x 300 window on screen, main window hidden) and synced nothing; a restart worked. In `docs/BACKLOG.md`.
 - Stopped the dev app.
+- Decisions (Marshall, 2026-12-11, from the options): the delete fix goes in this pull request, PR #12. On a server without UIDPLUS, Velo marks the chosen mail `\Deleted` and does not expunge.
+- Edited `delete_messages()` (`src-tauri/src/imap/client.rs`): after the `\Deleted` mark it asks `CAPABILITY`; with `UIDPLUS` it runs `UID EXPUNGE` on the given UIDs, without it logs a warning and stops. Fixed the comment on `imapDeleteMessages()` in `tauriCommands.ts`.
+- Added `delete_messages_tests` (2 tests) against a scripted local server: with UIDPLUS the commands end in `UID EXPUNGE 4,7`; without it nothing follows `CAPABILITY`.
+- Done gate: `cargo test` `21 passed; 0 failed`; `cargo clippy` only the 3 old warnings; `npx tsc --noEmit` clean; `npx vitest run` `1 failed | 1589 passed (1590)`, the all-day test (PR #10); `npm run build` `built in 3.44s`.
+- Proven on GreenMail with the real `delete_messages()`, called from a temporary Rust test that was then removed: in a throwaway folder in carol's mailbox with UIDs 1, 2 and 3, UID 1 was marked `\Deleted` by hand and UID 2 was deleted. After: UID 1 still there with `\Deleted`, UID 2 gone, UID 3 untouched. Folder removed. Not repeated by clicking in the app.
+- Limit: no server without UIDPLUS was tried, only the scripted one. Such mail stays on the server, so a full resync would most likely bring it back into Velo (not run).
+- `move_messages()` still runs a plain `EXPUNGE` after its copy fallback. NEEDS DECISION; in `docs/BACKLOG.md`.

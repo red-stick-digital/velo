@@ -498,7 +498,12 @@ pub async fn move_messages(
     Ok(())
 }
 
-/// Flag messages as deleted and expunge them.
+/// Flag messages as deleted, then remove exactly those messages.
+///
+/// Never uses a plain `EXPUNGE`: that also removes every other message in the
+/// folder already flagged `\Deleted`, for example by another mail app.
+/// `UID EXPUNGE` needs UIDPLUS (RFC 4315). Without it the messages stay on the
+/// server flagged `\Deleted`.
 pub async fn delete_messages(
     session: &mut ImapSession,
     folder: &str,
@@ -520,16 +525,26 @@ pub async fn delete_messages(
     .await
     .map_err(|_| format!("UID STORE +Deleted timed out after {}s — check your server settings or network connection", IMAP_CMD_TIMEOUT.as_secs()))??;
 
+    let capabilities = tokio::time::timeout(IMAP_CMD_TIMEOUT, session.capabilities())
+        .await
+        .map_err(|_| format!("CAPABILITY timed out after {}s — check your server settings or network connection", IMAP_CMD_TIMEOUT.as_secs()))?
+        .map_err(|e| format!("CAPABILITY failed: {e}"))?;
+
+    if !capabilities.has_str("UIDPLUS") {
+        log::warn!("IMAP server has no UIDPLUS: messages in {folder} are flagged \\Deleted but not expunged");
+        return Ok(());
+    }
+
     tokio::time::timeout(IMAP_CMD_TIMEOUT, async {
         let expunge_stream = session
-            .expunge()
+            .uid_expunge(uid_set)
             .await
-            .map_err(|e| format!("EXPUNGE failed: {e}"))?;
+            .map_err(|e| format!("UID EXPUNGE failed: {e}"))?;
         let _: Vec<_> = expunge_stream.collect().await;
         Ok::<_, String>(())
     })
     .await
-    .map_err(|_| format!("EXPUNGE timed out after {}s — check your server settings or network connection", IMAP_CMD_TIMEOUT.as_secs()))??;
+    .map_err(|_| format!("UID EXPUNGE timed out after {}s — check your server settings or network connection", IMAP_CMD_TIMEOUT.as_secs()))??;
 
     Ok(())
 }
@@ -1898,5 +1913,82 @@ mod quote_tests {
     #[test]
     fn escapes_folder_names() {
         assert_eq!(imap_quote("Work \"2026\""), "\"Work \\\"2026\\\"\"");
+    }
+}
+
+#[cfg(test)]
+mod delete_messages_tests {
+    use super::*;
+    use tokio::net::TcpListener;
+
+    /// Runs `delete_messages()` for UIDs 4 and 7 against a scripted local server
+    /// that advertises `capabilities`, and returns the commands sent after login.
+    async fn commands_sent_by_delete(capabilities: &'static str) -> Vec<String> {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+
+        let server = tokio::spawn(async move {
+            let (socket, _) = listener.accept().await.unwrap();
+            let (read, mut write) = socket.into_split();
+            write.write_all(b"* OK ready\r\n").await.unwrap();
+
+            let mut lines = BufReader::new(read).lines();
+            let mut commands = Vec::new();
+            while let Ok(Some(line)) = lines.next_line().await {
+                let (tag, command) = line.split_once(' ').unwrap();
+                let untagged = match command {
+                    "CAPABILITY" => format!("* CAPABILITY {capabilities}\r\n"),
+                    c if c.starts_with("SELECT") => "* 9 EXISTS\r\n".to_string(),
+                    _ => String::new(),
+                };
+                write
+                    .write_all(format!("{untagged}{tag} OK done\r\n").as_bytes())
+                    .await
+                    .unwrap();
+                if !command.starts_with("LOGIN") {
+                    commands.push(command.to_string());
+                }
+            }
+            commands
+        });
+
+        let config = ImapConfig {
+            host: "127.0.0.1".to_string(),
+            port,
+            security: "none".to_string(),
+            username: "user@example.com".to_string(),
+            password: "test".to_string(),
+            auth_method: "password".to_string(),
+            accept_invalid_certs: false,
+        };
+        let mut session = connect(&config).await.unwrap();
+        delete_messages(&mut session, "INBOX", "4,7").await.unwrap();
+        drop(session);
+        server.await.unwrap()
+    }
+
+    #[tokio::test]
+    async fn expunges_only_the_given_uids() {
+        assert_eq!(
+            commands_sent_by_delete("IMAP4rev1 UIDPLUS").await,
+            [
+                "SELECT \"INBOX\"",
+                "UID STORE 4,7 +FLAGS (\\Deleted)",
+                "CAPABILITY",
+                "UID EXPUNGE 4,7",
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn does_not_expunge_without_uidplus() {
+        assert_eq!(
+            commands_sent_by_delete("IMAP4rev1").await,
+            [
+                "SELECT \"INBOX\"",
+                "UID STORE 4,7 +FLAGS (\\Deleted)",
+                "CAPABILITY",
+            ]
+        );
     }
 }
