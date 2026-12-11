@@ -4,6 +4,7 @@ import { getEmailProvider } from "@/services/email/providerFactory";
 import { enqueuePendingOperation } from "@/services/db/pendingOperations";
 import { classifyError } from "@/utils/networkErrors";
 import { getDb } from "@/services/db/connection";
+import { getMessagesForThread } from "@/services/db/messages";
 import { navigateToThread, getSelectedThreadId } from "@/router/navigate";
 
 // ---------------------------------------------------------------------------
@@ -230,6 +231,36 @@ async function applyLocalDbUpdate(
 }
 
 // ---------------------------------------------------------------------------
+// Message ids for thread actions
+// ---------------------------------------------------------------------------
+
+/**
+ * UI callers pass `[]` as message ids and act on the whole thread. Gmail works
+ * by thread id, but the IMAP provider moves and flags only the messages it is
+ * given, so with `[]` nothing reached the server. Fill in the thread's
+ * messages from the local database. Archive takes only the messages in INBOX
+ * (Gmail's archive removes only the Inbox label), so copies in Sent stay put.
+ * Runs before the local database update, which may delete the thread.
+ */
+async function withThreadMessageIds(
+  accountId: string,
+  action: EmailAction,
+): Promise<EmailAction> {
+  if (!("messageIds" in action) || action.messageIds.length > 0) return action;
+  try {
+    const messages = await getMessagesForThread(accountId, action.threadId);
+    const chosen =
+      action.type === "archive"
+        ? messages.filter((m) => m.imap_folder?.toUpperCase() === "INBOX")
+        : messages;
+    return { ...action, messageIds: chosen.map((m) => m.id) };
+  } catch (err) {
+    console.warn(`Could not load messages for thread ${action.threadId}:`, err);
+    return action;
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Core execution
 // ---------------------------------------------------------------------------
 
@@ -302,8 +333,11 @@ async function executeViaProvider(
 
 export async function executeEmailAction(
   accountId: string,
-  action: EmailAction,
+  requested: EmailAction,
 ): Promise<ActionResult> {
+  // 0. Resolve the thread's message ids before anything changes locally
+  const action = await withThreadMessageIds(accountId, requested);
+
   // 1. Optimistic UI update
   applyOptimisticUpdate(action);
 
@@ -359,7 +393,8 @@ export async function executeQueuedAction(
   operationType: string,
   params: Record<string, unknown>,
 ): Promise<void> {
-  const action = { type: operationType, ...params } as EmailAction;
+  const queued = { type: operationType, ...params } as EmailAction;
+  const action = await withThreadMessageIds(accountId, queued);
   await executeViaProvider(accountId, action);
 }
 

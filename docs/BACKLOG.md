@@ -4,13 +4,13 @@ Open work, most important first. One line each; details go in a task file when t
 
 ## In review
 
-- None open.
+- UI actions on IMAP mail (archive, trash, read, star, spam, move, delete) never reached the server. Fix: `docs/DEBUG_imap_archive_no_folder.md`, branch `debug/imap-archive-no-folder`.
 
 ## Bugs
 
 - The all-day event test in `src/services/calendar/icalHelper.test.ts` fails west of UTC (`docs/STARTER.md`, section 9). Not yet decided whether the code or the test is wrong.
 - An IMAP reply stored after its original starts its own conversation: on 2026-12-09 `buildThreads()` gave a root and a reply with matching In-Reply-To and References two different thread ids (`docs/UPGRADE_mail_funnel.md`, item 9 test). `updateThreads()` exists and is unused.
-- Archiving on an IMAP account whose server has no Archive folder: on the local test server Velo showed the mail archived, and the server move most likely failed. Unverified; seen in the app on 2026-12-09, server state not checked.
+- Archiving on an IMAP account whose server has no Archive folder: the move fails with `NO [TRYCREATE]`, and Velo keeps the mail archived locally while the server keeps it in INBOX (proven 2026-12-10, `docs/DEBUG_imap_archive_no_folder.md`). Waits for the combined archive design below.
 - The local test server (GreenMail) seems to reject the `UID FETCH` that `async-imap` sends, so the raw-TCP fallback ran on every fetch in testing on 2026-12-09. Unverified; the cause may be the unparenthesized fetch items, and it may be a GreenMail quirk rather than a Velo bug.
 
 ## Before any fork build goes to anyone
@@ -24,6 +24,7 @@ Open work, most important first. One line each; details go in a task file when t
 Order not yet set by Marshall.
 
 - Mail funnel, phases 2 to 5 (app-side tags, rules rewrite, one inbox across accounts, one-way sync after intake): `docs/UPGRADE_mail_funnel.md`. Phase 1 is on `main` (PR #3). Notifications from IMAP sync were not checked in the app (the dev build cannot be allowed notifications).
+- Combined or separate archives, part of the mail funnel's one inbox across accounts: a setting in Velo to keep each account's archive separate or combine them. Marshall wants combined: one inbox, one trash, one archive, one set of folders and tags (2026-12-10). The design must say what happens on a server with no Archive folder.
 - iOS app: start from `docs/REF_mobile_readiness.md`, Open facts.
 - AI upgrades: current model lists, and OpenRouter or a custom base URL (upstream #265, #209).
 - Outlook and Microsoft 365 work accounts (upstream #257). Today's Microsoft OAuth uses the `consumers` tenant only (`docs/REF_email_providers.md`).

@@ -2,25 +2,28 @@
 ## Ask
 Archiving on an IMAP account whose server has no Archive folder: Velo showed the mail archived on the local test server, and the server move most likely failed. Unverified; prove it on the server before fixing anything. This touches moving mail on the server, so treat it as top tier.
 ## Status
-in progress
+in review (cause 1); cause 2 waits for the combined archive design
 ## Model
 Top tier, rows "is a bug with no known cause" and Marshall's instruction (moving mail on the server); this session runs on Opus 5.5.
 ## Scope
-In: proving what the server holds after an archive, and why; then the fix Marshall picks.
-Out: any fix before Marshall picks one; Gmail behaviour.
+In: proving what the server holds after an archive, and why; then cause 1, UI actions that send no message ids (`src/services/emailActions.ts`).
+Out: cause 2, the missing Archive folder (waits for a design, `docs/BACKLOG.md`); Gmail behaviour; mail already out of step.
 ## Plan
 - [x] Symptom: on 2026-12-09 Velo showed alice's mail archived; server state not checked.
 - [x] Read the archive path: UI, `emailActions.ts`, `ImapSmtpProvider.archive()`, Rust `move_messages()`.
 - [x] Check alice's mailbox on GreenMail by hand, and her local state in the dev database.
 - [x] Replay Velo's move commands to a missing `Archive` by hand.
 - [x] Prove the UI archive path in the app (Marshall archives one thread, then check the server).
-- [ ] NEEDS DECISION: the fix (put to Marshall as options).
+- [x] Decisions (Marshall, 2026-12-10): see Progress.
+- [x] Cause 1: look up the message ids in `emailActions.ts`; tests; done gate; prove in the app; draft pull request.
+- [ ] Cause 2: waits for the combined or separate archive design.
 ## Acceptance
-- [ ] To be set once Marshall picks the fix.
-- [ ] Docs match the code: `docs/REF_email_providers.md` (IMAP and SMTP; Offline queue) once fixed.
-- [ ] What only the desktop app can prove: archive from the toolbar and by filter on alice, then the server shows the mail out of INBOX (or Velo shows it still in the inbox with an error, per the chosen fix).
+- [x] `npx vitest run src/services/emailActions.test.ts` passes, with tests for actions given no message ids.
+- [x] Done gate (`docs/STARTER.md` section 5), except the all-day test that PR #10 fixes. No change under `src-tauri/`.
+- [x] Docs match the code: `docs/REF_email_providers.md`, Offline queue; `docs/BACKLOG.md`.
+- [x] What only the desktop app can prove: a toolbar star and a toolbar archive on alice reach the server.
 ## Stop point
-Report the findings before any code change.
+Report the findings before any code change (done); then stop at the draft pull request for cause 1.
 ## Reference notes
 <!-- one line per doc section used: file, heading, what it requires -->
 - `docs/STARTER.md`, 2 Rules: every email change goes through `src/services/emailActions.ts`, which updates the UI and local database first, then the provider.
@@ -44,3 +47,11 @@ Report the findings before any code change.
 - Note for the fix: fixing (1) makes trash and permanent delete reach the server for the first time on IMAP, which is "deleting mail" (always top tier; never provisional).
 - Stopped the dev app.
 - NEEDS DECISION: how to fix each cause, and how to split them into pull requests. Put to Marshall as options.
+- Decisions (Marshall, 2026-12-10, from the options): two pull requests, cause 1 first. Cause 1 is fixed in `emailActions.ts`. With no ids given, read, star, trash, spam, move and permanent delete act on every message of the thread; archive acts only on its INBOX messages. Cause 2: the user should be able to choose separate archives or one combined archive in Velo; Marshall wants combined (one inbox, one trash, one archive, one set of folders and tags). That is a feature, so it goes in `docs/BACKLOG.md` under the mail funnel and the second pull request waits for its design.
+- Edited `src/services/emailActions.ts`: `withThreadMessageIds()` fills an empty `messageIds` from `getMessagesForThread()`. `executeEmailAction()` calls it before any local change; `executeQueuedAction()` calls it too. The Gmail provider ignores message ids, so Gmail is unchanged.
+- Added 8 tests to `src/services/emailActions.test.ts`: `Tests 28 passed (28)`.
+- Done gate: `npx tsc --noEmit` clean; `npx vitest run` twice, `1 failed | 1589 passed (1590)`, the failure being the all-day test (PR #10); `npm run build` `built in 3.15s`. `cargo test` and `cargo clippy` not run: no Rust change.
+- In the app on this branch Marshall starred "restore check" (UID 1) and archived "PR3 filter match" (UID 2) from the toolbar. Server: `FETCH 1 (FLAGS (\Flagged) UID 1)`, so the star arrived. GreenMail logged a new `No such folder : Archive` pair at 2026-12-11 14:35:11 UTC, so the archive now reaches the server and fails on cause 2; UID 2 is still in INBOX there and archived in Velo. Trash, spam, move, read and permanent delete were not run against a server.
+- Read: nothing calls `updateMessageImapFolder()`, so after a successful move Velo's message id still names the old folder and UID. A later action on that thread (trash, then delete forever) finds nothing on the server. SUGGESTION: fix before relying on delete forever for IMAP mail.
+- SUGGESTION: `trash()` and `spam()` fall back to `Trash` and `Junk` the same way, so they most likely fail like archive on a server without those folders (not run).
+- Read: `delete_messages()` (`src-tauri/src/imap/client.rs` line 502) marks the UIDs `\Deleted`, then runs a plain `EXPUNGE`, which removes every message in that folder already marked `\Deleted`, including ones another mail app marked. Permanent delete from the UI now reaches this code. SUGGESTION: use `UID EXPUNGE` where the server has UIDPLUS.
