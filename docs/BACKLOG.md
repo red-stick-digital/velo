@@ -4,12 +4,13 @@ Open work, most important first. One line each; details go in a task file when t
 
 ## In review
 
-- None open.
+- An IMAP reply that arrives after its original rewrote the conversation's subject, count and labels from the reply alone. Fix: `docs/DEBUG_imap_reply_threading.md`, branch `debug/imap-reply-threading`.
 
 ## Bugs
 
 - The all-day event test in `src/services/calendar/icalHelper.test.ts` fails west of UTC (`docs/STARTER.md`, section 9). Not yet decided whether the code or the test is wrong.
-- When an IMAP reply arrives after its original, it joins the right conversation, but the stored thread row is rewritten from the reply alone: the subject becomes the reply's, the count drops to 1, and labels are replaced (proven 2026-12-12, `docs/DEBUG_imap_reply_threading.md`). The 2026-12-09 test that suggested a separate conversation most likely used angle brackets on one side. A reply that carries only In-Reply-To does start its own conversation (unit check only).
+- A reply that carries only In-Reply-To, naming a message that is not the conversation's first, starts its own conversation on IMAP (unit check only, 2026-12-12, `docs/DEBUG_imap_reply_threading.md`).
+- When an IMAP server reuses UIDs (a UIDVALIDITY change, as GreenMail does on restart), new mail can take the local id of old mail and stay attached to the old mail's conversation: `upsertMessage()` in `src/services/db/messages.ts` does not update `thread_id`, and Velo's message id has no UIDVALIDITY (2026-12-12, same task file). Its own pull request (Marshall, 2026-12-12).
 - Archiving on an IMAP account whose server has no Archive folder: on the local test server Velo showed the mail archived, and the server move most likely failed. Unverified; seen in the app on 2026-12-09, server state not checked.
 - The local test server (GreenMail) seems to reject the `UID FETCH` that `async-imap` sends, so the raw-TCP fallback ran on every fetch in testing on 2026-12-09. Unverified; the cause may be the unparenthesized fetch items, and it may be a GreenMail quirk rather than a Velo bug.
 

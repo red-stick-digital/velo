@@ -2,7 +2,7 @@
 ## Ask
 Bug 2 from `docs/BACKLOG.md`, Bugs: "An IMAP reply stored after its original starts its own conversation: on 2026-12-09 `buildThreads()` gave a root and a reply with matching In-Reply-To and References two different thread ids (`docs/UPGRADE_mail_funnel.md`, item 9 test). `updateThreads()` exists and is unused." One bug per pull request, own branch, draft pull request (Marshall, 2026-12-10). Marshall chose it next on 2026-12-12; investigate first and report before changing code.
 ## Status
-in progress
+in review
 ## Model
 Top tier, row "is a bug with no known cause" (and a fix may rewrite stored thread rows); this session runs on Opus 5.5.
 ## Scope
@@ -10,15 +10,16 @@ In: how IMAP delta sync assigns a thread to a new message whose original is alre
 Out: Gmail threading (Gmail gives the thread id); the mail funnel phases; mail already stored in a wrong thread unless Marshall asks.
 ## Plan
 - [x] Symptom: the item 9 test of 2026-12-09 (temporary, not kept) gave different thread ids for a root alone and a reply alone. Its input format was not recorded.
-- [ ] Check the header format the app really passes to `buildThreads()` (Rust `mail-parser` output).
-- [ ] Rerun the item 9 test with that format.
-- [ ] Reproduce end to end on GreenMail: a root, a sync, then a reply, a sync; check the dev database.
-- [ ] Report the cause and fix options to Marshall before any code change.
+- [x] Check the header format the app really passes to `buildThreads()` (Rust `mail-parser` output).
+- [x] Rerun the item 9 test with that format.
+- [x] Reproduce end to end on GreenMail: a root, a sync, then a reply, a sync; check the dev database.
+- [x] Report the cause and fix options to Marshall before any code change.
+- [x] Fix: build the thread row from stored and new messages; tests; done gate; prove in the app; draft pull request.
 ## Acceptance
-- [ ] A test that fails before the fix and passes after, with the header format the app uses.
-- [ ] Done gate (`docs/STARTER.md` section 5).
-- [ ] Docs match the code: `docs/REF_email_providers.md`, IMAP and SMTP (threading line); `docs/BACKLOG.md`.
-- [ ] What only the desktop app can prove: a reply that arrives after its original shows in the same conversation.
+- [x] A test that fails before the fix and passes after, with the header format the app uses.
+- [x] Done gate (`docs/STARTER.md` section 5), except the all-day test that PR #10 fixes. No Rust change.
+- [x] Docs match the code: `docs/REF_email_providers.md`, IMAP and SMTP (threading line); `docs/BACKLOG.md`.
+- [x] What only the desktop app can prove: a reply that arrives after its original shows in the same conversation, with the right subject and count (run by this session on GreenMail; Marshall to look).
 ## Stop point
 Report the cause and the fix options before changing code.
 ## Reference notes
@@ -45,3 +46,9 @@ Report the cause and the fix options before changing code.
 - SUGGESTION: `docs/UPGRADE_mail_funnel.md` item 9 states the wrong conclusion; it is another task file, so it is left alone here.
 - The dev app is left running for Marshall to look at carol's inbox.
 - Stop point reached: report and fix options to Marshall.
+- Decisions (Marshall, 2026-12-12, from the options): rebuild the thread row from all stored mail, subject from the first, date and preview from the last, read and starred from all, and add new labels to the stored ones rather than replacing them. The reused-UID problem goes to the backlog for its own pull request. Leave the dev app running.
+- Edited `src/services/imap/imapSync.ts`: new exported `summarizeThread()`; `storeThreadsAndMessages()` reads each thread's stored messages, labels and `has_attachments` before its transactions (`getMessagesForThread()`, `getThreadLabelIds()`, `getThreadById()`), then writes the row and labels from `summarizeThread()`. Only delta sync calls this function; initial sync is unchanged.
+- Added 4 tests to `src/services/imap/imapSync.test.ts` (3 for `summarizeThread()`, 1 for `imapDeltaSync()` with a stored root and a new reply): `Tests 46 passed (46)`. Run against the old `imapSync.ts`, the delta sync test fails: `expected "vi.fn()" to be called with arguments: [ 'acc-1', 'imap-thread-cc8be742' ]`. That id is the one the 2026-12-09 item 9 test gave for the reply, which fits the bracket explanation: `createMockImapMessage()` writes Message-IDs with brackets, the Rust parser does not.
+- Done gate: `npx tsc --noEmit` clean; `npx vitest run` `1 failed | 1585 passed (1586)`, the all-day test (PR #10); `npm run build` `built in 3.78s`. No Rust change, so cargo not run.
+- In the app: a reply sent at 10:46:52 UTC was stored while the running app still held the old sync code after a hot reload (row still `Re: Bug2 second root`, count 1, with 3 messages). Restarted the dev app. A third reply sent at 10:48:32 UTC: the row is now `Bug2 second root`, count 4, with 4 messages in the thread. Proven.
+- Consequence to review: labels are now added, never removed, by delta sync. A mail another app archived on the server keeps its INBOX label in Velo through delta sync. This matches the mail funnel's one-way plan (phase 5), but it is a change.
