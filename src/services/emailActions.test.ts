@@ -33,6 +33,10 @@ vi.mock("@/services/db/connection", () => ({
   ),
 }));
 
+vi.mock("@/services/db/messages", () => ({
+  getMessagesForThread: vi.fn(() => Promise.resolve([])),
+}));
+
 vi.mock("@/router/navigate", () => ({
   navigateToThread: vi.fn(),
   getSelectedThreadId: vi.fn(() => null),
@@ -51,8 +55,10 @@ import {
   spamThread,
   moveThread,
   executeEmailAction,
+  executeQueuedAction,
 } from "./emailActions";
 import { navigateToThread, getSelectedThreadId } from "@/router/navigate";
+import { getMessagesForThread } from "@/services/db/messages";
 import { createMockEmailProvider, createMockUIStoreState, createMockThreadStoreState } from "@/test/mocks";
 
 const mockProvider = createMockEmailProvider();
@@ -289,6 +295,92 @@ describe("emailActions", () => {
       });
       expect(result.success).toBe(true);
       expect(mockProvider.createDraft).toHaveBeenCalledWith("base64data", undefined);
+    });
+  });
+
+  describe("thread actions with no message ids", () => {
+    // A thread on an IMAP account: two messages in INBOX, the user's own reply in Sent.
+    const threadMessages = [
+      { id: "imap-acct-1-INBOX-1", imap_folder: "INBOX" },
+      { id: "imap-acct-1-Sent-9", imap_folder: "Sent" },
+      { id: "imap-acct-1-INBOX-2", imap_folder: "INBOX" },
+    ];
+
+    beforeEach(() => {
+      vi.mocked(getMessagesForThread).mockResolvedValue(threadMessages as never);
+    });
+
+    it("archives only the thread's INBOX messages", async () => {
+      await archiveThread("acct-1", "t1", []);
+      expect(getMessagesForThread).toHaveBeenCalledWith("acct-1", "t1");
+      expect(mockProvider.archive).toHaveBeenCalledWith("t1", [
+        "imap-acct-1-INBOX-1",
+        "imap-acct-1-INBOX-2",
+      ]);
+    });
+
+    it("trashes every message of the thread", async () => {
+      await trashThread("acct-1", "t1", []);
+      expect(mockProvider.trash).toHaveBeenCalledWith("t1", [
+        "imap-acct-1-INBOX-1",
+        "imap-acct-1-Sent-9",
+        "imap-acct-1-INBOX-2",
+      ]);
+    });
+
+    it("permanently deletes every message of the thread", async () => {
+      await permanentDeleteThread("acct-1", "t1", []);
+      expect(mockProvider.permanentDelete).toHaveBeenCalledWith("t1", [
+        "imap-acct-1-INBOX-1",
+        "imap-acct-1-Sent-9",
+        "imap-acct-1-INBOX-2",
+      ]);
+    });
+
+    it("marks every message read", async () => {
+      await markThreadRead("acct-1", "t1", [], true);
+      expect(mockProvider.markRead).toHaveBeenCalledWith(
+        "t1",
+        ["imap-acct-1-INBOX-1", "imap-acct-1-Sent-9", "imap-acct-1-INBOX-2"],
+        true,
+      );
+    });
+
+    it("keeps ids the caller gave and does not look any up", async () => {
+      await archiveThread("acct-1", "t1", ["m1"]);
+      expect(getMessagesForThread).not.toHaveBeenCalled();
+      expect(mockProvider.archive).toHaveBeenCalledWith("t1", ["m1"]);
+    });
+
+    it("queues the looked-up ids when offline", async () => {
+      vi.mocked(useUIStore.getState).mockReturnValue(
+        createMockUIStoreState({ isOnline: false }) as never,
+      );
+      await starThread("acct-1", "t1", [], true);
+      expect(enqueuePendingOperation).toHaveBeenCalledWith(
+        "acct-1",
+        "star",
+        "t1",
+        expect.objectContaining({
+          messageIds: ["imap-acct-1-INBOX-1", "imap-acct-1-Sent-9", "imap-acct-1-INBOX-2"],
+        }),
+      );
+    });
+
+    it("fills in ids for an operation queued with none", async () => {
+      await executeQueuedAction("acct-1", "archive", { threadId: "t1", messageIds: [] });
+      expect(mockProvider.archive).toHaveBeenCalledWith("t1", [
+        "imap-acct-1-INBOX-1",
+        "imap-acct-1-INBOX-2",
+      ]);
+    });
+
+    it("still calls the provider with no ids when the lookup fails", async () => {
+      vi.mocked(getMessagesForThread).mockRejectedValue(new Error("db closed"));
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      await archiveThread("acct-1", "t1", []);
+      expect(mockProvider.archive).toHaveBeenCalledWith("t1", []);
+      warn.mockRestore();
     });
   });
 });
