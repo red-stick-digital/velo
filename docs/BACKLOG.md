@@ -9,7 +9,7 @@ Open work, most important first. One line each; details go in a task file when t
 ## Bugs
 
 - The all-day event test in `src/services/calendar/icalHelper.test.ts` fails west of UTC (`docs/STARTER.md`, section 9). Not yet decided whether the code or the test is wrong.
-- An IMAP reply stored after its original starts its own conversation: on 2026-12-09 `buildThreads()` gave a root and a reply with matching In-Reply-To and References two different thread ids (`docs/UPGRADE_mail_funnel.md`, item 9 test). `updateThreads()` exists and is unused.
+- When an IMAP reply arrives after its original, it joins the right conversation, but the stored thread row is rewritten from the reply alone: the subject becomes the reply's, the count drops to 1, and labels are replaced (proven 2026-12-12, `docs/DEBUG_imap_reply_threading.md`). The 2026-12-09 test that suggested a separate conversation most likely used angle brackets on one side. A reply that carries only In-Reply-To does start its own conversation (unit check only).
 - Archiving on an IMAP account whose server has no Archive folder: on the local test server Velo showed the mail archived, and the server move most likely failed. Unverified; seen in the app on 2026-12-09, server state not checked.
 - The local test server (GreenMail) seems to reject the `UID FETCH` that `async-imap` sends, so the raw-TCP fallback ran on every fetch in testing on 2026-12-09. Unverified; the cause may be the unparenthesized fetch items, and it may be a GreenMail quirk rather than a Velo bug.
 
