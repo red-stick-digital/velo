@@ -2,7 +2,7 @@
 ## Ask
 Bug 2 from `docs/BACKLOG.md`, Bugs: "An IMAP reply stored after its original starts its own conversation: on 2026-12-09 `buildThreads()` gave a root and a reply with matching In-Reply-To and References two different thread ids (`docs/UPGRADE_mail_funnel.md`, item 9 test). `updateThreads()` exists and is unused." One bug per pull request, own branch, draft pull request (Marshall, 2026-12-10). Marshall chose it next on 2026-12-12; investigate first and report before changing code.
 ## Status
-in review
+done
 ## Model
 Top tier, row "is a bug with no known cause" (and a fix may rewrite stored thread rows); this session runs on Opus 5.5.
 ## Scope
@@ -53,3 +53,4 @@ Report the cause and the fix options before changing code.
 - In the app: a reply sent at 10:46:52 UTC was stored while the running app still held the old sync code after a hot reload (row still `Re: Bug2 second root`, count 1, with 3 messages). Restarted the dev app. A third reply sent at 10:48:32 UTC: the row is now `Bug2 second root`, count 4, with 4 messages in the thread. Proven.
 - Consequence to review: labels are now added, never removed, by delta sync. A mail another app archived on the server keeps its INBOX label in Velo through delta sync. This matches the mail funnel's one-way plan (phase 5), but it is a change.
 - Pushed and opened draft PR #13 on GitHub (red-stick-digital/velo), assigned to and review requested from `marshall-naquin-rsd`. Stop point reached.
+- Merged on Marshall's word on 2026-12-12 as PR #13 (merge commit `24bccfe`), after `main` was merged into the branch and the done gate rerun. Moved to `docs/archive/`.

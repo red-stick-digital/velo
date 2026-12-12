@@ -2,7 +2,7 @@
 ## Ask
 The local test server (GreenMail) seems to reject the UID FETCH that async-imap sends, so the raw-TCP fallback in src-tauri/src/imap/ ran on every fetch. Unverified; first find out whether it is a Velo bug or a GreenMail quirk, and report before changing code.
 ## Status
-in review
+done
 ## Model
 Top tier, row "is a bug with no known cause" (when started); this session runs on Opus 5.5. The cause is now known and the fix stays in the Rust layer, so the fix itself fits the middle tier ("fixes a bug that reproduces on demand").
 ## Scope
@@ -51,3 +51,4 @@ Report the finding before any code change (done); after the chosen fix, stop at 
 - Correction: `grep -rn 'fetchMessage\b' src` (outside tests) finds only the interface and the two providers; no app code calls `fetchMessage()`, so `fetch_message_body()` is not reached from the app today. The earlier line saying it "most likely fails" in use was wrong about reach; the command itself would have got `BAD`. `docs/REF_email_providers.md` says so.
 - SUGGESTION: the first branch run hung on the splash screen once; it did not repeat on `main` or on the second branch run.
 - Pushed and opened draft PR #11 on GitHub (red-stick-digital/velo), assigned to and review requested from `marshall-naquin-rsd`. Stop point reached.
+- Merged on Marshall's word on 2026-12-12 as PR #11 (merge commit `db07c74`), after `main` was merged into the branch and the done gate rerun. Moved to `docs/archive/`.

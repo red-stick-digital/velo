@@ -2,7 +2,7 @@
 ## Ask
 Archiving on an IMAP account whose server has no Archive folder: Velo showed the mail archived on the local test server, and the server move most likely failed. Unverified; prove it on the server before fixing anything. This touches moving mail on the server, so treat it as top tier.
 ## Status
-in review (cause 1, the delete fix and the move fix); cause 2 waits for the combined archive design
+done (cause 1, the delete fix and the move fix); cause 2 is in `docs/BACKLOG.md` and waits for the combined archive design
 ## Model
 Top tier, rows "is a bug with no known cause" and Marshall's instruction (moving mail on the server); this session runs on Opus 5.5.
 ## Scope
@@ -79,3 +79,4 @@ Report the findings before any code change (done); then stop at the draft pull r
 - Read `uid_copy()` in `async-imap` 0.10.4: it does not quote the folder name, while `uid_mv()` does. SUGGESTION: a copy to a folder with a space in its name most likely fails (not run); in `docs/BACKLOG.md`.
 - Done gate: `cargo test` `23 passed; 0 failed`; `cargo clippy` only the 3 old warnings; `npx tsc --noEmit` clean; `npx vitest run` `1 failed | 1589 passed (1590)`, the all-day test (PR #10); `npm run build` `built in 4.17s`.
 - Not run on GreenMail: it supports `MOVE`, so the copy fallback never runs there. Proven only against the scripted server.
+- Merged on Marshall's word on 2026-12-12 as PR #12 (merge commit `bc901b9`), after `main` was merged into the branch and the done gate rerun. Moved to `docs/archive/`.
