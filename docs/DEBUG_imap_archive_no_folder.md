@@ -2,11 +2,11 @@
 ## Ask
 Archiving on an IMAP account whose server has no Archive folder: Velo showed the mail archived on the local test server, and the server move most likely failed. Unverified; prove it on the server before fixing anything. This touches moving mail on the server, so treat it as top tier.
 ## Status
-in review (cause 1 and the delete fix); cause 2 waits for the combined archive design
+in review (cause 1, the delete fix and the move fix); cause 2 waits for the combined archive design
 ## Model
 Top tier, rows "is a bug with no known cause" and Marshall's instruction (moving mail on the server); this session runs on Opus 5.5.
 ## Scope
-In: proving what the server holds after an archive, and why; then cause 1, UI actions that send no message ids (`src/services/emailActions.ts`); then delete forever removing other mail (`delete_messages()`, added by Marshall 2026-12-11).
+In: proving what the server holds after an archive, and why; then cause 1, UI actions that send no message ids (`src/services/emailActions.ts`); then delete forever and the move fallback removing other mail (`delete_messages()` and `move_messages()`, added by Marshall 2026-12-11 and 2026-12-12).
 Out: cause 2, the missing Archive folder (waits for a design, `docs/BACKLOG.md`); Gmail behaviour; mail already out of step.
 ## Plan
 - [x] Symptom: on 2026-12-09 Velo showed alice's mail archived; server state not checked.
@@ -17,6 +17,7 @@ Out: cause 2, the missing Archive folder (waits for a design, `docs/BACKLOG.md`)
 - [x] Decisions (Marshall, 2026-12-10): see Progress.
 - [x] Cause 1: look up the message ids in `emailActions.ts`; tests; done gate; prove in the app; draft pull request.
 - [x] Delete forever: `UID EXPUNGE` in `delete_messages()`; tests; done gate; prove on GreenMail.
+- [x] Move fallback: the same rule in `move_messages()`; tests; done gate.
 - [ ] Cause 2: waits for the combined or separate archive design.
 ## Acceptance
 - [x] `npx vitest run src/services/emailActions.test.ts` passes, with tests for actions given no message ids.
@@ -72,3 +73,9 @@ Report the findings before any code change (done); then stop at the draft pull r
 - Limit: no server without UIDPLUS was tried, only the scripted one. Such mail stays on the server, so a full resync would most likely bring it back into Velo (not run).
 - `move_messages()` still runs a plain `EXPUNGE` after its copy fallback. NEEDS DECISION; in `docs/BACKLOG.md`.
 - Paused at Marshall's word (2026-12-11), resumed 2026-12-12. State: commit `35f87eb` pushed, draft PR #12 updated; PRs #10, #11, #12 open as drafts, none reviewed; `main` still at `3bf6df5`. Open: the `move_messages()` decision above, and which bug comes next (bug 2, reply threading, not started).
+- Decision (Marshall, 2026-12-12, from the options): fix the move fallback in this pull request with the same rule.
+- Edited `src-tauri/src/imap/client.rs`: the mark and the safe expunge moved into one private helper, `flag_deleted_and_expunge()`; `delete_messages()` and the copy fallback of `move_messages()` both call it. No plain `EXPUNGE` is left in the file.
+- Tests renamed to `expunge_tests`, 4 tests; the scripted server now refuses `UID MOVE`. First run: the 2 move tests failed because I expected `UID COPY 4,7 "Archive"` and the library sends `UID COPY 4,7 Archive`; corrected the expectation to what is sent.
+- Read `uid_copy()` in `async-imap` 0.10.4: it does not quote the folder name, while `uid_mv()` does. SUGGESTION: a copy to a folder with a space in its name most likely fails (not run); in `docs/BACKLOG.md`.
+- Done gate: `cargo test` `23 passed; 0 failed`; `cargo clippy` only the 3 old warnings; `npx tsc --noEmit` clean; `npx vitest run` `1 failed | 1589 passed (1590)`, the all-day test (PR #10); `npm run build` `built in 4.17s`.
+- Not run on GreenMail: it supports `MOVE`, so the copy fallback never runs there. Proven only against the scripted server.
