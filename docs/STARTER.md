@@ -139,7 +139,7 @@ No real mailbox is needed to test IMAP and SMTP in the app. GreenMail (`greenmai
 - **Close hides the main window**: closing `main` hides it to the tray (`on_window_event` in `lib.rs`); Quit is in the tray menu.
 - **IMAP message IDs are not RFC Message-IDs**: Velo's id is `imap-{accountId}-{folder}-{uid}` (`src/services/imap/imapSync.ts`).
 - **A UI security label differs from the stored value**: the IMAP form shows "SSL/TLS", "STARTTLS", "None", and its option values are `ssl`, `starttls`, `none` (`src/components/accounts/AddImapAccount.tsx`).
-- **One test fails west of UTC**: `src/services/calendar/icalHelper.test.ts`, "generates an all-day event with VALUE=DATE format", comes out a day early on a Mac set to America/Chicago and passes with `TZ=UTC` (2026-12-09). It fails on `main` too, so it says nothing about a change that does not touch `src/services/calendar/`. Whether the code or the test is wrong is not decided.
+- **An all-day date is local midnight**: `generateVEvent()` and `parseVEvent()` in `src/services/calendar/icalHelper.ts` both treat a `VALUE=DATE` value as local midnight, and the app hands all-day events to them that way. A test that feeds UTC midnight fails west of UTC; switching `formatDateOnly()` to UTC getters would put edited all-day CalDAV events a day early east of UTC (`docs/DEBUG_allday_event_timezone.md`, 2026-12-10).
 - **Windows WebView2 logs a `Chrome_WidgetWin_0` error on close**: upstream calls it harmless (unverified here).
 
 ## 10. Now and next
