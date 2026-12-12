@@ -52,3 +52,4 @@ Report the cause and the fix options before changing code.
 - Done gate: `npx tsc --noEmit` clean; `npx vitest run` `1 failed | 1585 passed (1586)`, the all-day test (PR #10); `npm run build` `built in 3.78s`. No Rust change, so cargo not run.
 - In the app: a reply sent at 10:46:52 UTC was stored while the running app still held the old sync code after a hot reload (row still `Re: Bug2 second root`, count 1, with 3 messages). Restarted the dev app. A third reply sent at 10:48:32 UTC: the row is now `Bug2 second root`, count 4, with 4 messages in the thread. Proven.
 - Consequence to review: labels are now added, never removed, by delta sync. A mail another app archived on the server keeps its INBOX label in Velo through delta sync. This matches the mail funnel's one-way plan (phase 5), but it is a change.
+- Pushed and opened draft PR #13 on GitHub (red-stick-digital/velo), assigned to and review requested from `marshall-naquin-rsd`. Stop point reached.
