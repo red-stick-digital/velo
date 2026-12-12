@@ -40,11 +40,17 @@ vi.mock("./folderMapper", () => ({
 vi.mock("../db/messages", () => ({
   upsertMessage: vi.fn(),
   updateMessageThreadIds: vi.fn(),
+  getMessagesForThread: vi.fn(async () => []),
 }));
 vi.mock("../db/threads", () => ({
   upsertThread: vi.fn(),
   setThreadLabels: vi.fn(),
   deleteThread: vi.fn(),
+  getThreadLabelIds: vi.fn(async () => []),
+  getThreadById: vi.fn(async () => undefined),
+}));
+vi.mock("../intake/intake", () => ({
+  runIntake: vi.fn(),
 }));
 vi.mock("../db/attachments", () => ({
   upsertAttachment: vi.fn(),
@@ -64,7 +70,15 @@ vi.mock("../db/pendingOperations", () => ({
   getPendingOpsForResource: vi.fn(() => []),
 }));
 
-import { imapMessageToParsedMessage, imapInitialSync, formatImapDate, computeSinceDate, isConnectionError } from "./imapSync";
+import {
+  imapMessageToParsedMessage,
+  imapInitialSync,
+  imapDeltaSync,
+  summarizeThread,
+  formatImapDate,
+  computeSinceDate,
+  isConnectionError,
+} from "./imapSync";
 import {
   createMockImapMessage,
   createMockImapAccount,
@@ -72,11 +86,13 @@ import {
   createMockImapFolderStatus,
   createMockImapFetchResult,
 } from "@/test/mocks";
-import { imapListFolders, imapSearchFolder, imapFetchMessages } from "./tauriCommands";
+import { imapListFolders, imapSearchFolder, imapFetchMessages, imapDeltaCheck } from "./tauriCommands";
 import { getAccount } from "../db/accounts";
 import { withTransaction } from "../db/connection";
-import { upsertMessage, updateMessageThreadIds } from "../db/messages";
-import { upsertThread, deleteThread } from "../db/threads";
+import { upsertMessage, updateMessageThreadIds, getMessagesForThread, type DbMessage } from "../db/messages";
+import { upsertThread, deleteThread, setThreadLabels, getThreadLabelIds, getThreadById } from "../db/threads";
+import { getAllFolderSyncStates } from "../db/folderSyncState";
+import { generateThreadId } from "../threading/threadBuilder";
 import { upsertAttachment } from "../db/attachments";
 import { getPendingOpsForResource } from "../db/pendingOperations";
 
@@ -744,5 +760,101 @@ describe("imapInitialSync — placeholder cleanup", () => {
     // Threading should merge the two messages into one thread,
     // so at least one placeholder thread (the one not chosen as thread ID) should be deleted
     expect(mockDeleteThread).toHaveBeenCalled();
+  });
+});
+
+/** A stored message row; only the fields the thread summary reads matter. */
+function storedMessage(overrides: Partial<DbMessage>): DbMessage {
+  return {
+    id: "imap-acc-1-INBOX-6",
+    subject: "Root",
+    snippet: "Root text",
+    date: 1700000000000,
+    is_read: 1,
+    is_starred: 0,
+    ...overrides,
+  } as DbMessage;
+}
+
+describe("summarizeThread", () => {
+  const reply = imapMessageToParsedMessage(
+    createMockImapMessage({ uid: 7, subject: "Re: Root", snippet: "Reply text", date: 1700000100 }),
+    "acc-1",
+    "INBOX",
+  ).parsed;
+
+  it("builds the row from stored and incoming messages together", () => {
+    const summary = summarizeThread(
+      { messages: [storedMessage({ is_starred: 1 })], labelIds: ["INBOX", "STARRED"], hasAttachments: true },
+      [reply],
+      reply.labelIds,
+    );
+    expect(summary).toEqual({
+      subject: "Root",
+      snippet: "Reply text",
+      lastMessageAt: 1700000100000,
+      messageCount: 2,
+      isRead: false,
+      isStarred: true,
+      hasAttachments: true,
+      labelIds: ["INBOX", "STARRED", "UNREAD"],
+    });
+  });
+
+  it("counts a re-fetched message once, with its incoming state", () => {
+    const refetched = { ...reply, id: "imap-acc-1-INBOX-6", subject: "Root", date: 1700000000000, isRead: false };
+    const summary = summarizeThread(
+      { messages: [storedMessage({})], labelIds: ["INBOX"], hasAttachments: false },
+      [refetched],
+      refetched.labelIds,
+    );
+    expect(summary.messageCount).toBe(1);
+    expect(summary.isRead).toBe(false);
+  });
+
+  it("uses the incoming messages alone for a new thread", () => {
+    const summary = summarizeThread({ messages: [], labelIds: [], hasAttachments: false }, [reply], reply.labelIds);
+    expect(summary.subject).toBe("Re: Root");
+    expect(summary.messageCount).toBe(1);
+    expect(summary.labelIds).toEqual(["INBOX", "UNREAD"]);
+  });
+});
+
+describe("imapDeltaSync, a reply whose original is already stored", () => {
+  it("keeps the thread's subject, count and labels", async () => {
+    vi.mocked(getAccount).mockResolvedValue(createMockImapAccount({ id: "acc-1" }));
+    vi.mocked(getAllFolderSyncStates).mockResolvedValue([
+      { account_id: "acc-1", folder_path: "INBOX", uidvalidity: 1, last_uid: 6, modseq: null, last_sync_at: 0 },
+    ]);
+    vi.mocked(imapListFolders).mockResolvedValue([createMockImapFolder({ path: "INBOX" })]);
+    vi.mocked(imapDeltaCheck).mockResolvedValue([
+      { folder: "INBOX", uidvalidity: 1, new_uids: [7], uidvalidity_changed: false },
+    ]);
+    // Header values as the Rust parser gives them: no angle brackets
+    vi.mocked(imapFetchMessages).mockResolvedValue(
+      createMockImapFetchResult([
+        createMockImapMessage({
+          uid: 7,
+          message_id: "reply@example.com",
+          in_reply_to: "root@example.com",
+          references: "root@example.com",
+          subject: "Re: Root",
+          snippet: "Reply text",
+          date: 1700000100,
+        }),
+      ]),
+    );
+    const threadId = generateThreadId("root@example.com");
+    vi.mocked(getMessagesForThread).mockResolvedValue([storedMessage({ thread_id: threadId, is_starred: 1 })]);
+    vi.mocked(getThreadLabelIds).mockResolvedValue(["INBOX", "STARRED"]);
+    vi.mocked(getThreadById).mockResolvedValue(undefined);
+
+    await imapDeltaSync("acc-1");
+
+    expect(getMessagesForThread).toHaveBeenCalledWith("acc-1", threadId);
+    expect(upsertThread).toHaveBeenCalledWith(
+      expect.objectContaining({ id: threadId, subject: "Root", messageCount: 2, isRead: false, isStarred: true }),
+    );
+    expect(setThreadLabels).toHaveBeenCalledWith("acc-1", threadId, ["INBOX", "STARRED", "UNREAD"]);
   });
 });

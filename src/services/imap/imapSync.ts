@@ -16,8 +16,19 @@ import {
 } from "./folderMapper";
 import type { ParsedMessage, ParsedAttachment } from "../gmail/messageParser";
 import type { SyncResult } from "../email/types";
-import { upsertMessage, updateMessageThreadIds } from "../db/messages";
-import { upsertThread, setThreadLabels, deleteThread } from "../db/threads";
+import {
+  upsertMessage,
+  updateMessageThreadIds,
+  getMessagesForThread,
+  type DbMessage,
+} from "../db/messages";
+import {
+  upsertThread,
+  setThreadLabels,
+  deleteThread,
+  getThreadLabelIds,
+  getThreadById,
+} from "../db/threads";
 import { upsertAttachment } from "../db/attachments";
 import { getAccount, updateAccountSyncState } from "../db/accounts";
 import { withTransaction } from "../db/connection";
@@ -202,6 +213,73 @@ export function imapMessageToParsedMessage(
 // Thread storage
 // ---------------------------------------------------------------------------
 
+/** What a thread already holds in the local DB before new messages are stored. */
+export interface StoredThreadState {
+  messages: DbMessage[];
+  labelIds: string[];
+  hasAttachments: boolean;
+}
+
+/**
+ * The thread row for a thread after `incoming` messages are added to what it
+ * already holds. Delta sync threads only the new messages, so the row must be
+ * built from the stored messages too; built from `incoming` alone, a reply that
+ * arrives after its original would set the count to 1 and take over the
+ * subject and labels. An incoming message replaces a stored one with the same id.
+ */
+export function summarizeThread(
+  stored: StoredThreadState,
+  incoming: ParsedMessage[],
+  incomingLabelIds: Iterable<string>,
+): {
+  subject: string | null;
+  snippet: string | null;
+  lastMessageAt: number;
+  messageCount: number;
+  isRead: boolean;
+  isStarred: boolean;
+  hasAttachments: boolean;
+  labelIds: string[];
+} {
+  const byId = new Map<
+    string,
+    { subject: string | null; snippet: string | null; date: number; isRead: boolean; isStarred: boolean }
+  >();
+  for (const m of stored.messages) {
+    byId.set(m.id, {
+      subject: m.subject,
+      snippet: m.snippet,
+      date: m.date,
+      isRead: m.is_read === 1,
+      isStarred: m.is_starred === 1,
+    });
+  }
+  for (const m of incoming) {
+    byId.set(m.id, {
+      subject: m.subject,
+      snippet: m.snippet,
+      date: m.date,
+      isRead: m.isRead,
+      isStarred: m.isStarred,
+    });
+  }
+
+  const all = [...byId.values()].sort((a, b) => a.date - b.date);
+  const first = all[0]!;
+  const last = all[all.length - 1]!;
+
+  return {
+    subject: first.subject,
+    snippet: last.snippet,
+    lastMessageAt: last.date,
+    messageCount: all.length,
+    isRead: all.every((m) => m.isRead),
+    isStarred: all.some((m) => m.isStarred),
+    hasAttachments: stored.hasAttachments || incoming.some((m) => m.hasAttachments),
+    labelIds: [...new Set([...stored.labelIds, ...incomingLabelIds])],
+  };
+}
+
 /**
  * Store threads and their messages into the local DB.
  */
@@ -222,6 +300,22 @@ async function storeThreadsAndMessages(
       console.log(`[imapSync] Skipping thread ${group.threadId}: has ${pendingOps.length} pending local ops`);
       skippedThreadIds.add(group.threadId);
     }
+  }
+
+  // Read what each thread already holds, also OUTSIDE any transaction
+  const storedByThreadId = new Map<string, StoredThreadState>();
+  for (const group of threadGroups) {
+    if (skippedThreadIds.has(group.threadId)) continue;
+    const [messages, labelIds, thread] = await Promise.all([
+      getMessagesForThread(accountId, group.threadId),
+      getThreadLabelIds(accountId, group.threadId),
+      getThreadById(accountId, group.threadId),
+    ]);
+    storedByThreadId.set(group.threadId, {
+      messages,
+      labelIds,
+      hasAttachments: thread?.has_attachments === 1,
+    });
   }
 
   // Process in batches within transactions to avoid long-held locks
@@ -246,9 +340,6 @@ async function storeThreadsAndMessages(
         // Sort by date ascending
         messages.sort((a, b) => a.date - b.date);
 
-        const firstMessage = messages[0]!;
-        const lastMessage = messages[messages.length - 1]!;
-
         // Collect all label IDs across messages in this thread.
         // Also include labels from duplicate folder copies (same RFC Message-ID
         // in multiple folders) that the threading algorithm may have deduplicated.
@@ -270,25 +361,26 @@ async function storeThreadsAndMessages(
           }
         }
 
-        const isRead = messages.every((m) => m.isRead);
-        const isStarred = messages.some((m) => m.isStarred);
-        const hasAttachments = messages.some((m) => m.hasAttachments);
+        const summary = summarizeThread(
+          storedByThreadId.get(group.threadId) ?? { messages: [], labelIds: [], hasAttachments: false },
+          messages,
+          allLabelIds,
+        );
 
         await upsertThread({
           id: group.threadId,
           accountId,
-          subject: firstMessage.subject,
-          snippet: lastMessage.snippet,
-          lastMessageAt: lastMessage.date,
-          messageCount: messages.length,
-          isRead,
-          isStarred,
+          subject: summary.subject,
+          snippet: summary.snippet,
+          lastMessageAt: summary.lastMessageAt,
+          messageCount: summary.messageCount,
+          isRead: summary.isRead,
+          isStarred: summary.isStarred,
           isImportant: false,
-          hasAttachments,
+          hasAttachments: summary.hasAttachments,
         });
 
-        const labelArray = [...allLabelIds];
-        await setThreadLabels(accountId, group.threadId, labelArray);
+        await setThreadLabels(accountId, group.threadId, summary.labelIds);
 
         // Store messages sequentially to avoid concurrent DB writes
         for (const parsed of messages) {

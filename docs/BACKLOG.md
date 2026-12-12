@@ -4,11 +4,12 @@ Open work, most important first. One line each; details go in a task file when t
 
 ## In review
 
-- UI actions on IMAP mail (archive, trash, read, star, spam, move, delete) never reached the server, and delete forever or a move could remove other mail. Fix: `docs/DEBUG_imap_archive_no_folder.md`, branch `debug/imap-archive-no-folder`.
+- An IMAP reply that arrives after its original rewrote the conversation's subject, count and labels from the reply alone. Fix: `docs/DEBUG_imap_reply_threading.md`, branch `debug/imap-reply-threading`.
 
 ## Bugs
 
-- An IMAP reply stored after its original starts its own conversation: on 2026-12-09 `buildThreads()` gave a root and a reply with matching In-Reply-To and References two different thread ids (`docs/UPGRADE_mail_funnel.md`, item 9 test). `updateThreads()` exists and is unused.
+- A reply that carries only In-Reply-To, naming a message that is not the conversation's first, starts its own conversation on IMAP (unit check only, 2026-12-12, `docs/DEBUG_imap_reply_threading.md`).
+- When an IMAP server reuses UIDs (a UIDVALIDITY change, as GreenMail does on restart), new mail can take the local id of old mail and stay attached to the old mail's conversation: `upsertMessage()` in `src/services/db/messages.ts` does not update `thread_id`, and Velo's message id has no UIDVALIDITY (2026-12-12, same task file). Its own pull request (Marshall, 2026-12-12).
 - A copy on IMAP to a folder whose name has a space most likely fails: `async-imap` 0.10.4 writes `UID COPY` without quoting the folder name (`uid_copy()` in its `client.rs`), unlike `UID MOVE`. Velo uses COPY only when MOVE fails. Read in the library, not run (2026-12-12, `docs/DEBUG_imap_archive_no_folder.md`).
 - Move to folder on IMAP fails: `MoveToFolderDialog.tsx` sends the label id (`folder-Projects`) instead of the folder path (`Projects`), and the local database is not updated for a move (2026-12-11, same task file).
 - The app sometimes stays on the splash screen at startup and never syncs; a restart clears it. Seen twice with `npm run tauri dev` on 2026-12-10 and 2026-12-11. Cause not known.
