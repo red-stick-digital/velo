@@ -2,6 +2,34 @@
 
 Finished work, newest first: date, what changed, the pull request, and the task file. An entry is added when Marshall accepts the result (`AGENTS.md`, When Marshall has accepted the result). Searched when needed, not read before a task.
 
+## 2026-12-12: An IMAP reply keeps its conversation's subject and count
+
+- What changed: delta sync threads only the new messages, so a reply that arrived after its original got the right thread id, but `storeThreadsAndMessages()` in `src/services/imap/imapSync.ts` rewrote the thread row from the reply alone: its subject, a count of 1, and its labels only. `summarizeThread()` now builds the row from the stored messages plus the new ones, and new labels are added to the stored ones (Marshall, 2026-12-12). So delta sync no longer removes labels, for example INBOX from mail another app archived on the server. The backlog's earlier claim, that such a reply starts its own conversation, came from a test that most likely put angle brackets on one side only.
+- Proven in the desktop app: on the local test server, after a restart to load the change, a reply left the conversation with the root's subject and a count of 4, matching its 4 messages. Marshall has not checked it in the app himself.
+- Pull request: #13, merged on Marshall's word on 2026-12-12 (merge commit `24bccfe`).
+- Task file: `docs/archive/DEBUG_imap_reply_threading.md`.
+
+## 2026-12-12: IMAP mail actions reach the server; delete and move remove only the chosen mail
+
+- What changed: toolbar, menu, shortcut, quick step and notification actions passed no message ids, so on IMAP they did nothing on the server and reported success. `withThreadMessageIds()` in `src/services/emailActions.ts` now fills them from the local database (archive takes only INBOX messages). Delete forever and the copy fallback of a move ran a plain `EXPUNGE`, which also removed mail another app had marked `\Deleted` (proven on the test server); `flag_deleted_and_expunge()` in `src-tauri/src/imap/client.rs` now runs `UID EXPUNGE` on the chosen UIDs only, or on a server without UIDPLUS only marks them (Marshall, 2026-12-11 and 2026-12-12).
+- Proven in the desktop app: on the local test server, Marshall's star, mark read, trash and delete forever reached the server, and archive reached it and failed for want of an Archive folder. The safe delete was proven on the test server through the real Rust function; the move fallback only against a scripted server. Move to folder and archive without an Archive folder still fail (`docs/BACKLOG.md`).
+- Pull request: #12, merged on Marshall's word on 2026-12-12 (merge commit `bc901b9`).
+- Task file: `docs/archive/DEBUG_imap_archive_no_folder.md`.
+
+## 2026-12-12: IMAP fetch items parenthesized
+
+- What changed: `UID FETCH` with several items needs them in parentheses (RFC 3501). Velo sent them bare, the local test server returned nothing, and every fetch fell back to the slower raw-TCP path. `FETCH_ITEMS_FULL` and `FETCH_ITEMS_BODY` in `src-tauri/src/imap/client.rs` now carry the parentheses; the fallback stays for other servers.
+- Proven in the desktop app: on the local test server, `main` logged `0 ok` and then the fallback; the branch logged `1 ok, 0 errors from uid_fetch` with no fallback.
+- Pull request: #11, merged on Marshall's word on 2026-12-12 (merge commit `db07c74`).
+- Task file: `docs/archive/DEBUG_greenmail_uid_fetch.md`.
+
+## 2026-12-12: All-day event test fixed for every time zone
+
+- What changed: the all-day event test in `src/services/calendar/icalHelper.test.ts` fed UTC midnight, while the app hands all-day dates to `generateVEvent()` as local midnight, so it failed west of UTC. The test now builds its input at local midnight; no app code changed (Marshall, 2026-12-10). The trap is in `docs/STARTER.md`, section 9.
+- Proven: the test file passed in five time zones from Pacific/Honolulu to Pacific/Kiritimati. Nothing to prove in the desktop app.
+- Pull request: #10, merged on Marshall's word on 2026-12-12 (merge commit `735a3c1`).
+- Task file: `docs/archive/DEBUG_allday_event_timezone.md`.
+
 ## 2026-12-10: Auto-updater turned off
 
 - What changed: a fork build pointed its updater at upstream's releases with upstream's public key, so it would have offered to replace itself with upstream's build. `UPDATES_ENABLED = false` in `src/services/updateManager.ts` stops every check and install, `plugins.updater.endpoints` in `src-tauri/tauri.conf.json` is empty, and Settings, About, Updates says updates are turned off. Tests cover both the off and the on path.

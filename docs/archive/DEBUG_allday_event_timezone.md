@@ -2,7 +2,7 @@
 ## Ask
 The all-day event test in src/services/calendar/icalHelper.test.ts fails west of UTC and passes with TZ=UTC. Whether the code (formatDateOnly) or the test is wrong is my decision: put it to me as options before changing either. docs/STARTER.md section 9 has the trap.
 ## Status
-in review
+done
 ## Model
 Middle tier, row "fixes a bug that reproduces on demand"; this session runs on Opus 5.5 (top tier, dearer than needed).
 ## Scope
@@ -47,3 +47,4 @@ After the draft pull request is open, report and wait for Marshall's review.
 - Edited `docs/STARTER.md` section 9: the "One test fails west of UTC" trap is replaced by "An all-day date is local midnight". Edited `docs/BACKLOG.md`: the Bugs line is removed and an In review line added.
 - Done gate on this Mac (America/Chicago): `npx tsc --noEmit` clean; `npx vitest run` `Test Files 135 passed (135)`, `Tests 1582 passed (1582)`; `npm run build` `built in 3.27s` (only the existing chunk-size warning). No change under `src-tauri/`, so `cargo test` and `cargo clippy` were not run.
 - Pushed `fix/allday-event-test-timezone` to GitHub (red-stick-digital/velo) and opened draft PR #10, assigned to and review requested from `marshall-naquin-rsd`. Stop point reached.
+- Merged on Marshall's word on 2026-12-12 as PR #10 (merge commit `735a3c1`), after `main` was merged into the branch and the done gate rerun. Moved to `docs/archive/`.
