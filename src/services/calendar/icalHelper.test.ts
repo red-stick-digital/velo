@@ -48,10 +48,12 @@ describe("generateVEvent", () => {
   });
 
   it("generates an all-day event with VALUE=DATE format", () => {
+    // The app hands over an all-day date as local midnight, the same
+    // convention parseVEvent uses, so build the input the same way.
     const event: CreateEventInput = {
       summary: "Holiday",
-      startTime: "2025-12-25T00:00:00Z",
-      endTime: "2025-12-26T00:00:00Z",
+      startTime: new Date(2025, 11, 25).toISOString(),
+      endTime: new Date(2025, 11, 26).toISOString(),
       isAllDay: true,
     };
 

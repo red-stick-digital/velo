@@ -8,13 +8,11 @@ Open work, most important first. One line each; details go in a task file when t
 
 ## Bugs
 
-- The all-day event test in `src/services/calendar/icalHelper.test.ts` fails west of UTC (`docs/STARTER.md`, section 9). Not yet decided whether the code or the test is wrong.
 - An IMAP reply stored after its original starts its own conversation: on 2026-12-09 `buildThreads()` gave a root and a reply with matching In-Reply-To and References two different thread ids (`docs/UPGRADE_mail_funnel.md`, item 9 test). `updateThreads()` exists and is unused.
 - A copy on IMAP to a folder whose name has a space most likely fails: `async-imap` 0.10.4 writes `UID COPY` without quoting the folder name (`uid_copy()` in its `client.rs`), unlike `UID MOVE`. Velo uses COPY only when MOVE fails. Read in the library, not run (2026-12-12, `docs/DEBUG_imap_archive_no_folder.md`).
 - Move to folder on IMAP fails: `MoveToFolderDialog.tsx` sends the label id (`folder-Projects`) instead of the folder path (`Projects`), and the local database is not updated for a move (2026-12-11, same task file).
 - The app sometimes stays on the splash screen at startup and never syncs; a restart clears it. Seen twice with `npm run tauri dev` on 2026-12-10 and 2026-12-11. Cause not known.
 - Archiving on an IMAP account whose server has no Archive folder: the move fails with `NO [TRYCREATE]`, and Velo keeps the mail archived locally while the server keeps it in INBOX (proven 2026-12-10, `docs/DEBUG_imap_archive_no_folder.md`). Waits for the combined archive design below.
-- The local test server (GreenMail) seems to reject the `UID FETCH` that `async-imap` sends, so the raw-TCP fallback ran on every fetch in testing on 2026-12-09. Unverified; the cause may be the unparenthesized fetch items, and it may be a GreenMail quirk rather than a Velo bug.
 
 ## Before any fork build goes to anyone
 
