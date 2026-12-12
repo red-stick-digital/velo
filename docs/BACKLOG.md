@@ -4,13 +4,12 @@ Open work, most important first. One line each; details go in a task file when t
 
 ## In review
 
-- The all-day event test failed west of UTC: the test was wrong, not `formatDateOnly()` (Marshall, 2026-12-10). Fix: `docs/DEBUG_allday_event_timezone.md`, branch `fix/allday-event-test-timezone`.
+- GreenMail rejected Velo's `UID FETCH`: a Velo bug, the fetch items were not parenthesized (RFC 3501). Fix: `docs/DEBUG_greenmail_uid_fetch.md`, branch `debug/greenmail-uid-fetch`.
 
 ## Bugs
 
 - An IMAP reply stored after its original starts its own conversation: on 2026-12-09 `buildThreads()` gave a root and a reply with matching In-Reply-To and References two different thread ids (`docs/UPGRADE_mail_funnel.md`, item 9 test). `updateThreads()` exists and is unused.
 - Archiving on an IMAP account whose server has no Archive folder: on the local test server Velo showed the mail archived, and the server move most likely failed. Unverified; seen in the app on 2026-12-09, server state not checked.
-- The local test server (GreenMail) seems to reject the `UID FETCH` that `async-imap` sends, so the raw-TCP fallback ran on every fetch in testing on 2026-12-09. Unverified; the cause may be the unparenthesized fetch items, and it may be a GreenMail quirk rather than a Velo bug.
 
 ## Before any fork build goes to anyone
 

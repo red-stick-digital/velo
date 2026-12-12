@@ -19,6 +19,18 @@ const IMAP_FETCH_TIMEOUT: Duration = Duration::from_secs(120);
 const IMAP_SEARCH_TIMEOUT: Duration = Duration::from_secs(60);
 const OVERALL_CONNECT_TIMEOUT: Duration = Duration::from_secs(60);
 
+// ---------- FETCH item lists ----------
+
+// More than one FETCH data item must be sent as a parenthesized list
+// (RFC 3501, section 6.4.5 and the `fetch` rule in section 9). async-imap
+// sends the query exactly as given, and a strict server (GreenMail) answers
+// `BAD` to an unparenthesized list.
+
+/// Flags, internal date and the full message, without setting `\Seen`.
+const FETCH_ITEMS_FULL: &str = "(UID FLAGS INTERNALDATE BODY.PEEK[])";
+/// Flags and the full message, without setting `\Seen`.
+const FETCH_ITEMS_BODY: &str = "(UID FLAGS BODY.PEEK[])";
+
 /// Configure TCP keepalive and nodelay on a connected socket.
 fn configure_tcp_socket(stream: &TcpStream) {
     // Set TCP nodelay via tokio's built-in API
@@ -257,7 +269,7 @@ pub async fn fetch_messages(
     // Some IMAP servers return empty streams for UID FETCH despite valid UIDs.
     let fetches = tokio::time::timeout(IMAP_FETCH_TIMEOUT, async {
         let stream = session
-            .uid_fetch(uid_range, "UID FLAGS INTERNALDATE BODY.PEEK[]")
+            .uid_fetch(uid_range, FETCH_ITEMS_FULL)
             .await
             .map_err(|e| format!("UID FETCH {folder} uids={uid_range} failed: {e}"))?;
         Ok::<_, String>(stream.collect::<Vec<_>>().await)
@@ -336,7 +348,7 @@ pub async fn fetch_message_body(
     let uid_str = uid.to_string();
     let fetches: Vec<_> = tokio::time::timeout(IMAP_FETCH_TIMEOUT, async {
         let stream = session
-            .uid_fetch(&uid_str, "UID FLAGS BODY.PEEK[]")
+            .uid_fetch(&uid_str, FETCH_ITEMS_BODY)
             .await
             .map_err(|e| format!("UID FETCH failed: {e}"))?;
         Ok::<_, String>(stream.collect::<Vec<_>>().await)
@@ -869,7 +881,7 @@ pub async fn sync_folder(
 
         let fetches = tokio::time::timeout(IMAP_FETCH_TIMEOUT, async {
             let stream = session
-                .uid_fetch(&uid_set, "UID FLAGS INTERNALDATE BODY.PEEK[]")
+                .uid_fetch(&uid_set, FETCH_ITEMS_FULL)
                 .await
                 .map_err(|e| format!("UID FETCH {folder} uids={uid_set} failed: {e}"))?;
             Ok::<_, String>(stream.collect::<Vec<_>>().await)
@@ -1022,7 +1034,7 @@ pub async fn raw_fetch_messages(
     };
 
     // UID FETCH with full body
-    let fetch_cmd = format!("a3 UID FETCH {uid_range} (UID FLAGS INTERNALDATE BODY.PEEK[])\r\n");
+    let fetch_cmd = format!("a3 UID FETCH {uid_range} {FETCH_ITEMS_FULL}\r\n");
     reader.get_mut().write_all(fetch_cmd.as_bytes()).await
         .map_err(|e| format!("FETCH write: {e}"))?;
 
@@ -1872,6 +1884,27 @@ mod uid_search_tests {
     #[test]
     fn does_not_overflow_at_max_uid() {
         assert_eq!(uids_after_query(u32::MAX), format!("UID {}:*", u32::MAX));
+    }
+}
+
+#[cfg(test)]
+mod fetch_items_tests {
+    use super::{FETCH_ITEMS_BODY, FETCH_ITEMS_FULL};
+
+    #[test]
+    fn multi_item_lists_are_parenthesized() {
+        // GreenMail answered `BAD` to these lists without parentheses (2026-12-10).
+        for items in [FETCH_ITEMS_FULL, FETCH_ITEMS_BODY] {
+            assert!(items.contains(' '), "{items} is a list");
+            assert!(items.starts_with('(') && items.ends_with(')'), "{items} needs parentheses");
+        }
+    }
+
+    #[test]
+    fn full_items_keep_peek() {
+        // BODY.PEEK[] leaves \Seen alone; BODY[] would mark mail read on fetch.
+        assert_eq!(FETCH_ITEMS_FULL, "(UID FLAGS INTERNALDATE BODY.PEEK[])");
+        assert_eq!(FETCH_ITEMS_BODY, "(UID FLAGS BODY.PEEK[])");
     }
 }
 
