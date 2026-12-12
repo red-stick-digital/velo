@@ -209,7 +209,8 @@ export async function imapMoveMessages(
 }
 
 /**
- * Permanently delete messages (flag as Deleted + EXPUNGE).
+ * Permanently delete messages (flag as Deleted + UID EXPUNGE; only flagged on
+ * a server without UIDPLUS).
  */
 export async function imapDeleteMessages(
   config: ImapConfig,

@@ -8,11 +8,12 @@ Open work, most important first. One line each; details go in a task file when t
 
 ## Bugs
 
-- The all-day event test in `src/services/calendar/icalHelper.test.ts` fails west of UTC (`docs/STARTER.md`, section 9). Not yet decided whether the code or the test is wrong.
 - A reply that carries only In-Reply-To, naming a message that is not the conversation's first, starts its own conversation on IMAP (unit check only, 2026-12-12, `docs/DEBUG_imap_reply_threading.md`).
 - When an IMAP server reuses UIDs (a UIDVALIDITY change, as GreenMail does on restart), new mail can take the local id of old mail and stay attached to the old mail's conversation: `upsertMessage()` in `src/services/db/messages.ts` does not update `thread_id`, and Velo's message id has no UIDVALIDITY (2026-12-12, same task file). Its own pull request (Marshall, 2026-12-12).
-- Archiving on an IMAP account whose server has no Archive folder: on the local test server Velo showed the mail archived, and the server move most likely failed. Unverified; seen in the app on 2026-12-09, server state not checked.
-- The local test server (GreenMail) seems to reject the `UID FETCH` that `async-imap` sends, so the raw-TCP fallback ran on every fetch in testing on 2026-12-09. Unverified; the cause may be the unparenthesized fetch items, and it may be a GreenMail quirk rather than a Velo bug.
+- A copy on IMAP to a folder whose name has a space most likely fails: `async-imap` 0.10.4 writes `UID COPY` without quoting the folder name (`uid_copy()` in its `client.rs`), unlike `UID MOVE`. Velo uses COPY only when MOVE fails. Read in the library, not run (2026-12-12, `docs/DEBUG_imap_archive_no_folder.md`).
+- Move to folder on IMAP fails: `MoveToFolderDialog.tsx` sends the label id (`folder-Projects`) instead of the folder path (`Projects`), and the local database is not updated for a move (2026-12-11, same task file).
+- The app sometimes stays on the splash screen at startup and never syncs; a restart clears it. Seen twice with `npm run tauri dev` on 2026-12-10 and 2026-12-11. Cause not known.
+- Archiving on an IMAP account whose server has no Archive folder: the move fails with `NO [TRYCREATE]`, and Velo keeps the mail archived locally while the server keeps it in INBOX (proven 2026-12-10, `docs/DEBUG_imap_archive_no_folder.md`). Waits for the combined archive design below.
 
 ## Before any fork build goes to anyone
 
@@ -25,6 +26,7 @@ Open work, most important first. One line each; details go in a task file when t
 Order not yet set by Marshall.
 
 - Mail funnel, phases 2 to 5 (app-side tags, rules rewrite, one inbox across accounts, one-way sync after intake): `docs/UPGRADE_mail_funnel.md`. Phase 1 is on `main` (PR #3). Notifications from IMAP sync were not checked in the app (the dev build cannot be allowed notifications).
+- Combined or separate archives, part of the mail funnel's one inbox across accounts: a setting in Velo to keep each account's archive separate or combine them. Marshall wants combined: one inbox, one trash, one archive, one set of folders and tags (2026-12-10). The design must say what happens on a server with no Archive folder.
 - iOS app: start from `docs/REF_mobile_readiness.md`, Open facts.
 - AI upgrades: current model lists, and OpenRouter or a custom base URL (upstream #265, #209).
 - Outlook and Microsoft 365 work accounts (upstream #257). Today's Microsoft OAuth uses the `consumers` tenant only (`docs/REF_email_providers.md`).
